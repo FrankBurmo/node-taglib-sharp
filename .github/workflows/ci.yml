@@ -21,6 +21,8 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+        env:
+          npm_config_allow_git: root
       - run: npm run build
       - run: npm run test-unit-with-coverage
         env:
