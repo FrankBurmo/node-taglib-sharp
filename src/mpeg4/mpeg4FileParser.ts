@@ -170,7 +170,7 @@ export default class Mpeg4FileParser {
             this.resetFields();
             this.parseChunkOffsetsFromStartAndEnd(this._firstHeader.totalBoxSize, this._file.length);
         } catch (e) {
-            this._file.markAsCorrupt(e.Message);
+            this._file.markAsCorrupt(e.message);
         }
     }
 

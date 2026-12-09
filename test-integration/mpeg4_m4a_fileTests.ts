@@ -1,9 +1,12 @@
+import * as fs from "fs";
 import {assert} from "chai";
 import {suite, test} from "@testdeck/mocha";
 
 import ExtendedFileTests from "./utilities/extendedFileTests";
+import IsoChunkLargeOffsetBox from "../src/mpeg4/boxes/isoChunkLargeOffsetBox";
+import Mpeg4FileParser from "../src/mpeg4/mpeg4FileParser";
 import TestConstants from "./utilities/testConstants";
-import {ByteVector, File, Mpeg4AppleAdditionalInfoBox, Mpeg4BoxType, Mpeg4File} from "../src";
+import {ByteVector, File, FileAccessMode, Mpeg4AppleAdditionalInfoBox, Mpeg4BoxType, Mpeg4File, ReadStyle} from "../src";
 import {StandardFileTests, TestTagLevel} from "./utilities/standardFileTests";
 
 @suite class Mpeg4_m4a_FileTests {
@@ -105,5 +108,137 @@ import {StandardFileTests, TestTagLevel} from "./utilities/standardFileTests";
     @test
     public testCorruptionResistance() {
         StandardFileTests.testCorruptionResistance(TestConstants.getCorruptFilePath("corrupt.m4a"));
+    }
+
+    @test
+    public corruptionResistanceRejectsValidFile() {
+        assert.throws(() => StandardFileTests.testCorruptionResistance(Mpeg4_m4a_FileTests.sampleFilePath));
+    }
+
+    @test
+    public saveWithoutExistingUserData() {
+        StandardFileTests.performTestWithTmpFile(
+            Mpeg4_m4a_FileTests.sampleFilePath,
+            Mpeg4_m4a_FileTests.tmpFilePath,
+            () => {
+                const path = Mpeg4_m4a_FileTests.tmpFilePath;
+                const boxes = this.readUserDataBoxes(path);
+                assert.lengthOf(boxes, 1);
+                const original = fs.readFileSync(path);
+                original.write("free", boxes[0].position + 4, "ascii");
+                fs.writeFileSync(path, original);
+                assert.lengthOf(this.readUserDataBoxes(path), 0);
+                const originalOffsets = this.readChunkOffsets(path);
+                assert.isNotEmpty(originalOffsets);
+
+                const file = File.createFromPath(path);
+                file.tag.title = "A new MPEG-4 title";
+                file.save();
+                file.tag.title = "Short";
+                file.save();
+                file.dispose();
+
+                const saved = File.createFromPath(path);
+                assert.strictEqual(saved.tag.title, "Short");
+                saved.dispose();
+                const savedBytes = fs.readFileSync(path);
+                assert.deepStrictEqual(this.readMediaData(savedBytes), this.readMediaData(original));
+                const shift = this.mediaDataPosition(savedBytes) - this.mediaDataPosition(original);
+                assert.deepStrictEqual(this.readChunkOffsets(path), originalOffsets.map((offset) => offset + shift));
+            }
+        );
+    }
+
+    @test
+    public saveWithMultipleUserDataBoxesWithoutAppleTags() {
+        StandardFileTests.performTestWithTmpFile(
+            TestConstants.getSampleFilePath("bgo_658920.m4a"),
+            Mpeg4_m4a_FileTests.tmpFilePath,
+            () => {
+                const path = Mpeg4_m4a_FileTests.tmpFilePath;
+                const boxes = this.readUserDataBoxes(path);
+                assert.lengthOf(boxes, 2);
+                const topLevelBox = boxes.find((box) => box.depth === 2);
+                assert.isDefined(topLevelBox);
+                const original = fs.readFileSync(path);
+                assert.strictEqual(original.toString("ascii", topLevelBox.position + 12, topLevelBox.position + 16), "meta");
+                original.write("free", topLevelBox.position + 12, "ascii");
+                fs.writeFileSync(path, original);
+                const preserved = this.readUserDataBoxes(path).map((box) => box.bytes);
+
+                const file = File.createFromPath(path);
+                file.tag.title = "New tag alongside existing boxes";
+                file.save();
+                file.dispose();
+
+                const saved = File.createFromPath(path);
+                assert.strictEqual(saved.tag.title, "New tag alongside existing boxes");
+                saved.dispose();
+                const savedBoxes = this.readUserDataBoxes(path);
+                assert.lengthOf(savedBoxes, 3);
+                assert.deepStrictEqual(savedBoxes.slice(0, 2).map((box) => box.bytes), preserved);
+                assert.deepStrictEqual(this.readMediaData(fs.readFileSync(path)), this.readMediaData(original));
+            }
+        );
+    }
+
+    private readUserDataBoxes(path: string): {position: number; depth: number; bytes: Buffer}[] {
+        const file = File.createFromPath(path, undefined, ReadStyle.None);
+        try {
+            file.mode = FileAccessMode.Read;
+            const parser = new Mpeg4FileParser(file);
+            parser.parseTag();
+            assert.isFalse(file.isPossiblyCorrupt);
+            const bytes = fs.readFileSync(path);
+            return parser.userDataBoxes.map((box) => {
+                const tree = box.parentTree;
+                const header = tree[tree.length - 1];
+                return {
+                    position: header.position,
+                    depth: tree.length,
+                    bytes: bytes.subarray(header.position, header.position + header.totalBoxSize)
+                };
+            });
+        } finally {
+            file.dispose();
+        }
+    }
+
+    private readMediaData(bytes: Buffer): Buffer {
+        const position = this.mediaDataPosition(bytes);
+        return bytes.subarray(position + 8, position + bytes.readUInt32BE(position));
+    }
+
+    private mediaDataPosition(bytes: Buffer): number {
+        for (let position = 0; position + 8 <= bytes.length;) {
+            const size = bytes.readUInt32BE(position);
+            assert.isAtLeast(size, 8);
+            if (bytes.toString("ascii", position + 4, position + 8) === "mdat") {
+                return position;
+            }
+            position += size;
+        }
+        throw new Error("Missing mdat box in test fixture");
+    }
+
+    private readChunkOffsets(path: string): number[] {
+        const file = File.createFromPath(path, undefined, ReadStyle.None);
+        try {
+            file.mode = FileAccessMode.Read;
+            const parser = new Mpeg4FileParser(file);
+            parser.parseChunkOffsets();
+            assert.isFalse(file.isPossiblyCorrupt);
+            return parser.chunkOffsetBoxes.flatMap((box) => {
+                const data = box.data;
+                const width = box instanceof IsoChunkLargeOffsetBox ? 8 : 4;
+                const count = data.subarray(0, 4).toUint();
+                return Array.from({length: count}, (_, i) => {
+                    const value = data.subarray(4 + i * width, width);
+                    return width === 8 ? Number(value.toUlong()) : value.toUint();
+                });
+            });
+        } finally {
+            file.dispose();
+        }
     }
 }

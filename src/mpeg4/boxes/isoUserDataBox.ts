@@ -7,7 +7,7 @@ import {ByteVector} from "../../byteVector";
  * This class extends {@link Mpeg4Box} to provide an implementation of a ISO/IEC 14496-12 UserDataBox.
  */
 export default class IsoUserDataBox extends Mpeg4Box {
-    private _parentTree: Mpeg4BoxHeader[];
+    private _parentTree: Mpeg4BoxHeader[] = [];
 
     /**
      * Private constructor to force construction via static functions.

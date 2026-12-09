@@ -17,6 +17,7 @@ import { NumberUtils } from "../utils";
 export default class Mpeg4File extends File {
     private readonly _udtaBoxes: IsoUserDataBox[] = [];
     private _tag: AppleTag;
+    private _tagBox: IsoUserDataBox;
     private _properties: Properties;
 
     /** @inheritDoc */
@@ -39,11 +40,12 @@ export default class Mpeg4File extends File {
     public getTag(types: TagTypes, create: boolean): Tag {
         if (types === TagTypes.Apple) {
             if (!this._tag && create) {
-                let udtaBox = this.findAppleTagUdta();
+                let udtaBox = this._tagBox || this.findAppleTagUdta();
                 if (!udtaBox) {
                     udtaBox = IsoUserDataBox.fromEmpty();
                 }
 
+                this._tagBox = udtaBox;
                 this._tag = new AppleTag(udtaBox);
             }
 
@@ -79,6 +81,7 @@ export default class Mpeg4File extends File {
         try {
             const parser = new Mpeg4FileParser(this);
             parser.parseBoxHeaders();
+            this.preSave();
 
             let sizeChange: number;
 
@@ -89,20 +92,16 @@ export default class Mpeg4File extends File {
             // 2. There are multiple utdtas, but only 1 of them contains the Apple ILST box.
             // We should be OK in the vast majority of cases
 
-            let udtaBox = this.findAppleTagUdta();
-
-            if (!udtaBox) {
-                udtaBox = IsoUserDataBox.fromEmpty();
-            }
-
-            const udtaHeader = udtaBox.parentTree[udtaBox.parentTree.length - 1];
-            const totalBoxSize = udtaHeader.totalBoxSize;
-            let writePosition = udtaHeader.position;
+            const udtaBox = this._tagBox;
+            const parentTree = udtaBox.parentTree;
+            const udtaHeader = parentTree[parentTree.length - 1];
+            const totalBoxSize = udtaHeader ? udtaHeader.totalBoxSize : 0;
+            let writePosition: number;
 
             const tagData = Mpeg4BoxRenderer.renderBox(udtaBox);
 
             // If we don't have a "udta" box to overwrite...
-            if (!udtaBox.parentTree || udtaBox.parentTree.length === 0) {
+            if (parentTree.length === 0) {
                 // Stick the box at the end of the moov box.
                 const moovHeader = parser.moovTree[parser.moovTree.length - 1];
                 sizeChange = tagData.length;
@@ -115,12 +114,13 @@ export default class Mpeg4File extends File {
                 }
             } else {
                 // Overwrite the old box.
+                writePosition = udtaHeader.position;
                 sizeChange = tagData.length - totalBoxSize;
                 this.insert(tagData, writePosition, totalBoxSize);
 
                 // Overwrite the parent box sizes.
-                for (let i = udtaBox.parentTree.length - 2; i >= 0; i--) {
-                    sizeChange = udtaBox.parentTree[i].overwrite(this, sizeChange);
+                for (let i = parentTree.length - 2; i >= 0; i--) {
+                    sizeChange = parentTree[i].overwrite(this, sizeChange);
                 }
             }
 
@@ -128,6 +128,7 @@ export default class Mpeg4File extends File {
             if (sizeChange !== 0) {
                 // We may have moved the offset boxes, so we need to reread.
                 parser.parseChunkOffsets();
+                this.preSave();
 
                 for (const box of parser.chunkOffsetBoxes) {
                     if (box instanceof IsoChunkLargeOffsetBox) {
@@ -144,6 +145,15 @@ export default class Mpeg4File extends File {
                 }
             }
 
+            parser.parseTag();
+            this.preSave();
+            const savedBox = parser.userDataBoxes.find(
+                (box) => box.parentTree[box.parentTree.length - 1].position === writePosition
+            );
+            if (!savedBox) {
+                throw new Error("Unable to locate the saved MPEG-4 user data box");
+            }
+            udtaBox.parentTree = savedBox.parentTree;
             this.tagTypesOnDisk = this.tagTypes;
         } finally {
             this.mode = FileAccessMode.Closed;
@@ -218,6 +228,7 @@ export default class Mpeg4File extends File {
                 udtaBox = IsoUserDataBox.fromEmpty();
             }
 
+            this._tagBox = udtaBox;
             this._tag = new AppleTag(udtaBox);
 
             // If we're not reading properties, we're done.

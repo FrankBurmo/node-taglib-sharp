@@ -473,7 +473,7 @@ export abstract class File implements IDisposable {
 
         // Step 1: Write the number of bytes to replace
         if (replace > 0) {
-            this._fileStream.write(data, 0, replace);
+            this.writeAll(data, 0, replace);
         }
 
         // Step 2: Resize the file to fit all the new bytes
@@ -490,18 +490,25 @@ export abstract class File implements IDisposable {
 
             // Fill up the buffer
             this._fileStream.seek(shuffleIndex - bytesToReplace - bytesToAdd, SeekOrigin.Begin);
-            this._fileStream.read(buffer, 0, bytesToReplace);
+            let bytesRead = 0;
+            while (bytesRead < bytesToReplace) {
+                const count = this._fileStream.read(buffer, bytesRead, bytesToReplace - bytesRead);
+                if (!Number.isSafeInteger(count) || count <= 0 || count > bytesToReplace - bytesRead) {
+                    throw new Error("Unable to read the complete file block while inserting data");
+                }
+                bytesRead += count;
+            }
 
             // Write the buffer back
             this._fileStream.seek(shuffleIndex - bytesToReplace, SeekOrigin.Begin);
-            this._fileStream.write(buffer, 0, bytesToReplace);
+            this.writeAll(buffer, 0, bytesToReplace);
 
             shuffleIndex -= bytesToReplace;
         }
 
         // Step 4: Write the remainder of the data
         this._fileStream.seek(start + replace, SeekOrigin.Begin);
-        this._fileStream.write(data, replace, data.length - replace);
+        this.writeAll(data, replace, data.length - replace);
     }
 
     /**
@@ -534,6 +541,12 @@ export abstract class File implements IDisposable {
         let needed = length;
         do {
             count = this._fileStream.read(buffer, read, needed);
+            if (!Number.isSafeInteger(count) || count < 0 || count > needed) {
+                throw new Error("Invalid byte count returned while reading a file block");
+            }
+            if (count === 0 && this._fileStream.position < this._fileStream.length) {
+                throw new Error("Unable to read the complete file block before the end of the stream");
+            }
             read += count;
             needed -= count;
         } while (needed > 0 && count !== 0);
@@ -667,12 +680,23 @@ export abstract class File implements IDisposable {
 
         this.mode = FileAccessMode.Write;
 
-        this._fileStream.write(data, 0, data.length);
+        this.writeAll(data, 0, data.length);
     }
 
     // #endregion
 
     // #region Protected / Private Helpers
+
+    private writeAll(buffer: Uint8Array | ByteVector, offset: number, length: number): void {
+        let written = 0;
+        while (written < length) {
+            const count = this._fileStream.write(buffer, offset + written, length - written);
+            if (!Number.isSafeInteger(count) || count <= 0 || count > length - written) {
+                throw new Error("Unable to write the complete file block");
+            }
+            written += count;
+        }
+    }
 
     /**
      * Prepares to save the file. This must be called at the beginning of every File.save() method.

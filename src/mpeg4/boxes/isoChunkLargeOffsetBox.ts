@@ -60,12 +60,14 @@ export default class IsoChunkLargeOffsetBox extends FullBox {
      * @internal
      */
     public updatePosition(sizeDifference: number, after: number): void {
-        Guards.safeUint(sizeDifference, "sizeDifference");
+        Guards.safeInt(sizeDifference, "sizeDifference");
         Guards.safeUint(after, "after");
 
         for (let i = 0; i < this._offsetTable.length; i++) {
             if (this._offsetTable[i] >= after) {
-                this._offsetTable[i] = this._offsetTable[i] + sizeDifference;
+                const offset = this._offsetTable[i] + sizeDifference;
+                Guards.safeUint(offset, "chunk offset");
+                this._offsetTable[i] = offset;
             }
         }
     }

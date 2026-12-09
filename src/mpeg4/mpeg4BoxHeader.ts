@@ -191,7 +191,7 @@ export default class Mpeg4BoxHeader {
      */
     public overwrite(file: File, sizeChange: number): number {
         Guards.truthy(file, "file");
-        Guards.safeUint(sizeChange, "sizeChange");
+        Guards.safeInt(sizeChange, "sizeChange");
 
         if (!this._fromDisk) {
             throw new Error("Cannot overwrite headers not on disk.");

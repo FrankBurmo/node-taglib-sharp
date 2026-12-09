@@ -1,15 +1,12 @@
-# TagLib# for Node
+# node-taglib-sharp
 
 [![CI](https://github.com/FrankBurmo/node-taglib-sharp/actions/workflows/ci.yml/badge.svg)](https://github.com/FrankBurmo/node-taglib-sharp/actions/workflows/ci.yml)
 
-## Description
-TagLib# is a .NET library that has been around for years. It provides a unified interface for
-accessing metadata from a vast selection of media files. Until now there hasn't been a port of this
-library for Node.js. This project is a mostly wholesale translation of the original TagLib#.
+Read and write metadata in audio and video files using a unified Node.js API. This library is a
+TypeScript port of TagLib# and includes type declarations. Supported metadata depends on the
+container and tagging format; Matroska and WebM are read-only.
 
-Note: A port of TagLib already exists for Node.js. Despite TagLib being the origin of TabLib#, it
-is substantially lacking in the variety of media formats that can be handled. TagLib# greatly
-improved on the original TagLib, hence why this project exists.
+The library requires Node.js 24 or newer and has no runtime npm dependencies.
 
 ## Supported Tagging Formats
 * [APE](http://wiki.hydrogenaud.io/index.php?title=APE_key): `AAC`, `APE`, `FLAC`, `M2A`, `MP1`, `MP2`, `MP3`
@@ -22,7 +19,6 @@ improved on the original TagLib, hence why this project exists.
 * MovieID: `AVI`, `DIVX`, `WAV`
 * [RIFF Info](https://www.exiftool.org/TagNames/RIFF.html#Info): `AVI`, `DIVX`, `WAV`
 * [Xiph Comment](https://www.xiph.org/vorbis/doc/v-comment.html): `FLAC`, `OGA`, `OGG`, `OGV`, `OPUS`
-* ... More coming soon
 
 ## Supported File Formats
 * Advanced Audio Codec (AAC): `AAC`
@@ -37,64 +33,69 @@ improved on the original TagLib, hence why this project exists.
 * Ogg: `OGA`, `OGG`, `OGV`, `OPUS`
 * Resource Interchange File Format (RIFF): `AVI`, `DIVX`, `WAV`
 * WebM: `WEBM`
-* ... More coming soon
 
 ## Installation
-Requires Node.js 24 or newer.
-The library has no runtime npm dependencies.
-
+```sh
+npm install node-taglib-sharp
 ```
-npm install --save node-taglib-sharp
-```
-
-## Development
-Use Node.js 24, then run `npm ci`, `npm run build`, `npm run lint`,
-`npm run typecheck-tests`, and `npm test`. Run `npm run test-unit-with-coverage`
-for unit-test coverage. `npm run check-cycles` uses dependency-cruiser and the
-SWC TypeScript parser to check all source files for circular dependencies. Explicit
-type-only imports and exports and generated declaration files are excluded. Imports
-used only as types should use `import type` to avoid false positives.
 
 ## Getting Started
-Getting started with node-taglib-sharp is surprisingly easy. The main entry point into the library
-is via the `File` class.
+Use `File.createFromPath` to select a format from the file extension. An optional MIME type can
+override this selection. The returned object's `tag` and `properties` provide a common interface;
+format-specific classes are also available.
 
 ```typescript
 import {File} from "node-taglib-sharp";
 
-const myFile = File.createFromPath("path/to/my/file.mp3");
+const file = File.createFromPath("path/to/file.mp3");
+try {
+    console.log(file.properties.audioBitrate);
+    console.log(file.tag.title);
+
+    file.tag.title = "Example title";
+    file.tag.performers = ["Example artist"];
+    file.save();
+} finally {
+    file.dispose();
+}
 ```
 
-The `File` class provides factory methods for generating instances of classes that inherit from
-`File` to provide implementation specific to a file format (such as `ApeFile` providing support
-for Monkey's Audio files). The `File` class has exposes the `properties` and `tag` properties to
-allow manipulation of the tagging information and reading audio/video properties. 
+File operations are synchronous. Saving modifies the original file in place and is not atomic:
+keep a backup when data loss would be costly, and handle I/O errors. Files flagged as possibly
+corrupt are not saved; check `isPossiblyCorrupt` and `corruptionReasons` for diagnostics.
+Custom storage can implement `IFileAbstraction` with seekable `IStream` instances. `ReadStyle`
+also supports skipping property reads and lazy picture loading where supported.
 
-See the docs for [the File class](docs/classes/File.md) for complete details of the
-available properties.
+See the [API documentation](docs/README.md), especially [File](docs/classes/File.md) and
+[Tag](docs/classes/Tag.md).
 
-```typescript
-console.log(myFile.properties.audioBitrate);
-console.log(myFile.tag.title);
+## Development
+
+Use Node.js 24 (also specified in `.nvmrc`) and install the locked dependencies with `npm ci`.
+The CI workflow runs on Windows with Node.js 24.
+
+```sh
+npm run build
+npm run lint
+npm run check-cycles
+npm run typecheck-tests
+npm test
 ```
 
-The `Tag` base class provides a tagging-format agnostic interface to modify tag(s) on the file
-object. Set tag properties as needed and they will be stored in a tagging format that is supported
-by the file type. The changes can be easily written back to the file with `save()`.
+`npm test` runs the dependency-cycle tool tests, unit tests and integration tests.
+`npm run test-unit-with-coverage` reports unit coverage; `npm run generate-docs` generates the
+API documentation. The cycle check uses dependency-cruiser and the SWC TypeScript parser across
+the source tree; use explicit `import type` and `export type` for type-only dependencies.
 
-See the docs for [the Tag class](docs/classes/Tag.md) for complete details of the fields
-supported by the format-agnostic `Tag` class. 
+See the [technical upgrade plan](plan.md) for completed and proposed work and the
+[release guide](RELEASE_GUIDE.md) for the current release checklist.
 
-```typescript
-myFile.tag.title = "Time Won't Let Me Go";
-myFile.tag.album = "The Sun And The Moon";
-myFile.tag.performers = ["The Bravery"];
-myFile.save();
-myFile.dispose();
-```
+## Limitations
 
-## Known Issues
-* Maximum supported file size is 8192TB
-  - Why is this an issue? 8192TB is yuuuuge, but .NET implementation supports 8192PB file sizes.
-  - File positions are currently represented as JavaScript numbers, limiting their precision.
-    Please create an issue if this is a blocker.
+* Matroska/WebM tagging is read-only.
+* File positions use JavaScript numbers, limiting safe positions to `Number.MAX_SAFE_INTEGER`
+  (approximately 8 PiB).
+
+## License
+
+[LGPL-2.1-or-later](LICENSE).

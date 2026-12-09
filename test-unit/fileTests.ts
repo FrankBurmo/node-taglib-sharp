@@ -505,6 +505,50 @@ import {Testers} from "./utilities/testers";
     }
 
     @test
+    public insertAndRemove_withShortReadsAndWrites() {
+        const stream = new ShortIoStream(ByteVector.fromString("abcdef", StringType.Latin1), 1, 1);
+        const file = new TestFile({
+            name: "short-io",
+            readStream: stream,
+            writeStream: stream,
+            closeStream: () => undefined
+        });
+
+        file.insert(ByteVector.fromString("WXYZ", StringType.Latin1), 2, 2);
+        assert.strictEqual(stream.data.toString(StringType.Latin1), "abWXYZef");
+        file.removeBlock(1, 2);
+        assert.strictEqual(stream.data.toString(StringType.Latin1), "aXYZef");
+        file.insert(ByteVector.fromString("12", StringType.Latin1), 1, 2);
+        assert.strictEqual(stream.data.toString(StringType.Latin1), "a12Zef");
+    }
+
+    @test
+    public insert_failsWhenShuffleReadMakesNoProgress() {
+        const stream = new ShortIoStream(ByteVector.fromString("abcdef", StringType.Latin1), 0, 1);
+        const file = new TestFile({
+            name: "short-read",
+            readStream: stream,
+            writeStream: stream,
+            closeStream: () => undefined
+        });
+
+        assert.throws(() => file.insert(ByteVector.fromString("XY", StringType.Latin1), 2), /read the complete file block/);
+    }
+
+    @test
+    public writeBlock_failsWhenWriteMakesNoProgress() {
+        const stream = new ShortIoStream(ByteVector.fromString("abcdef", StringType.Latin1), 1, 0);
+        const file = new TestFile({
+            name: "short-write",
+            readStream: stream,
+            writeStream: stream,
+            closeStream: () => undefined
+        });
+
+        assert.throws(() => file.writeBlock(ByteVector.fromString("XY", StringType.Latin1)), /write the complete file block/);
+    }
+
+    @test
     public markAsCorrupt_fileBecomesCorrupt() {
         const testAction = (f: TestFile) => {
             // Act
@@ -529,6 +573,34 @@ import {Testers} from "./utilities/testers";
             assert.strictEqual(result.length, 0);
         };
         this.testWithMemoryStream(testAction, this.length1);
+    }
+
+    @test
+    public readBlock_handlesShortReadsAndEndOfStream() {
+        const stream = new ShortIoStream(ByteVector.fromString("abc", StringType.Latin1), 1, 1);
+        const file = new TestFile({
+            name: "short-read",
+            readStream: stream,
+            writeStream: stream,
+            closeStream: () => undefined
+        });
+
+        assert.strictEqual(file.readBlock(5).toString(StringType.Latin1), "abc");
+        assert.strictEqual(file.readBlock(1).length, 0);
+    }
+
+    @test
+    public removeBlock_failsRatherThanTruncatingOnStalledRead() {
+        const stream = new ShortIoStream(ByteVector.fromString("abcdef", StringType.Latin1), 0, 1);
+        const file = new TestFile({
+            name: "stalled-read",
+            readStream: stream,
+            writeStream: stream,
+            closeStream: () => undefined
+        });
+
+        assert.throws(() => file.removeBlock(1, 2), /read the complete file block/);
+        assert.strictEqual(stream.data.toString(StringType.Latin1), "abcdef");
     }
 
     @test
@@ -750,5 +822,25 @@ class TestFile extends File {
 
     public save() {
         throw new Error("Not implemented");
+    }
+}
+
+class ShortIoStream extends TestStream {
+    public constructor(data: ByteVector, private readonly maxRead: number, private readonly maxWrite: number) {
+        super(data, true);
+    }
+
+    public read(buffer: Uint8Array, offset: number, length: number): number {
+        return super.read(buffer, offset, Math.min(length, this.maxRead));
+    }
+
+    public write(buffer: Uint8Array | ByteVector, offset: number, length: number): number {
+        const count = Math.min(length, this.maxWrite);
+        const data = buffer instanceof ByteVector
+            ? buffer.subarray(offset, count)
+            : ByteVector.fromByteArray(buffer.subarray(offset, offset + count));
+        this.data.splice(this.position, count, data);
+        this.position += count;
+        return count;
     }
 }

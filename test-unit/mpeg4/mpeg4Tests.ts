@@ -2,6 +2,9 @@ import { suite, test } from "@testdeck/mocha";
 import { assert } from "chai";
 
 import Mpeg4File from "../../src/mpeg4/mpeg4File";
+import Mpeg4BoxHeader from "../../src/mpeg4/mpeg4BoxHeader";
+import IsoChunkOffsetBox from "../../src/mpeg4/boxes/isoChunkOffsetBox";
+import IsoChunkLargeOffsetBox from "../../src/mpeg4/boxes/isoChunkLargeOffsetBox";
 import { default as TestFile } from "../utilities/testFile";
 import { ByteVector, StringType } from "../../src/byteVector";
 import { ReadStyle } from "../../src/file";
@@ -83,5 +86,61 @@ class Mpeg4Tests {
         assert.isUndefined(file.tag.conductor);
         assert.isUndefined(file.tag.copyright);
         assert.equal(0, file.tag.pictures.length);
+    }
+
+    @test
+    public chunkOffsetsSupportShrinkingAndRejectInvalidResults() {
+        const data = ByteVector.concatenate(
+            ByteVector.fromUint(24),
+            ByteVector.fromString("stco", StringType.Latin1),
+            ByteVector.fromUint(0),
+            ByteVector.fromUint(2),
+            ByteVector.fromUint(10),
+            ByteVector.fromUint(100)
+        );
+        const file = TestFile.getFile(data);
+        const header = Mpeg4BoxHeader.fromFileAndPosition(file, 0);
+        const box = IsoChunkOffsetBox.fromFile(header, file, undefined);
+
+        box.updatePositions(-5, 50);
+        assert.strictEqual(box.data.subarray(4, 4).toUint(), 10);
+        assert.strictEqual(box.data.subarray(8, 4).toUint(), 95);
+        assert.throws(() => box.updatePositions(-100, 50), /chunk offset/);
+        assert.throws(() => box.updatePositions(0xffffffff, 50), /chunk offset/);
+    }
+
+    @test
+    public largeChunkOffsetsSupportShrinkingAndRejectInvalidResults() {
+        const data = ByteVector.concatenate(
+            ByteVector.fromUint(32),
+            ByteVector.fromString("co64", StringType.Latin1),
+            ByteVector.fromUint(0),
+            ByteVector.fromUint(2),
+            ByteVector.fromUlong(10),
+            ByteVector.fromUlong(100)
+        );
+        const file = TestFile.getFile(data);
+        const header = Mpeg4BoxHeader.fromFileAndPosition(file, 0);
+        const box = IsoChunkLargeOffsetBox.fromFile(header, file, undefined);
+
+        box.updatePosition(-5, 50);
+        assert.strictEqual(box.data.subarray(4, 8).toUlong(), 10n);
+        assert.strictEqual(box.data.subarray(12, 8).toUlong(), 95n);
+        assert.throws(() => box.updatePosition(-100, 50), /chunk offset/);
+    }
+
+    @test
+    public boxHeaderSupportsShrinking() {
+        const data = ByteVector.concatenate(
+            ByteVector.fromUint(32),
+            ByteVector.fromString("moov", StringType.Latin1),
+            ByteVector.fromSize(24)
+        );
+        const file = TestFile.getFile(data);
+        const header = Mpeg4BoxHeader.fromFileAndPosition(file, 0);
+
+        assert.strictEqual(header.overwrite(file, -8), -8);
+        assert.strictEqual(header.totalBoxSize, 24);
+        assert.throws(() => header.overwrite(file, -100));
     }
 }
