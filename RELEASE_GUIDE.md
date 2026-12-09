@@ -8,7 +8,6 @@
 ### Pre-release Work
 * vBumpo
   * package.json
-  * appveyor.yml
 * Linting
   * `npm run lint`
   * Fix anything reasonable to fix. Don't fix the unreasonable stuff.
