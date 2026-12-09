@@ -37,6 +37,7 @@ module.exports = {
             "warn",
             { "selector": "default", "format": ["camelCase"] },
             { "selector": "import", "format": ["camelCase", "PascalCase", "UPPER_CASE"] },
+            { "selector": "parameter", "modifiers": ["unused"], "format": ["camelCase"], "leadingUnderscore": "allow" },
             { "selector": "typeLike", "format": ["PascalCase"] },
             { "selector": "property", "modifiers": ["private"], "format": ["camelCase"], "leadingUnderscore": "require" },
             { "selector": "property", "modifiers": ["static", "readonly"], "format": ["UPPER_CASE"] },
