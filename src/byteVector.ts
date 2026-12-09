@@ -1,7 +1,7 @@
 import * as IConv from "iconv-lite";
 import * as fs from "fs";
-import {IFileAbstraction} from "./fileAbstraction";
-import {IStream} from "./stream";
+import type {IFileAbstraction} from "./fileAbstraction";
+import type {IStream} from "./stream";
 import {Guards, NumberUtils} from "./utils";
 
 /**

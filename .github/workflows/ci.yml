@@ -19,6 +19,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run lint
+      - run: npm run madge
       - run: npm run typecheck-tests
       - run: npm run test-unit-with-coverage
       - run: npm run test-integration

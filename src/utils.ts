@@ -1,5 +1,5 @@
 import * as Path from "path";
-import {ByteVector} from "./byteVector";
+import type {ByteVector} from "./byteVector";
 
 export class Guards {
     private static readonly MAX_LONG = BigInt("9223372036854775807");

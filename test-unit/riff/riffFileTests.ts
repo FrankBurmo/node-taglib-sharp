@@ -23,6 +23,15 @@ import {Testers} from "../utilities/testers";
 
 @suite class Riff_RiffFileTests {
     @test
+    public createId3Tag_setsFooterFlag() {
+        const tags = new RiffTags(undefined, undefined, undefined, undefined);
+        const tag = tags.createTag(TagTypes.Id3v2, false);
+
+        assert.instanceOf(tag, Id3v2Tag);
+        assert.strictEqual((<Id3v2Tag> tag).flags & Id3v2TagFlags.FooterPresent, Id3v2TagFlags.FooterPresent);
+    }
+
+    @test
     public constructor_invalidParams() {
         // Act / Assert
         Testers.testTruthy<string | IFileAbstraction>((v) => new RiffFile(v, ReadStyle.None));

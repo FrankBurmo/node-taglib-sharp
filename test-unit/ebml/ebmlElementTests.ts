@@ -156,6 +156,28 @@ import {Testers} from "../utilities/testers";
     }
 
     @test
+    public getParser_nestedElements() {
+        const bytes = [0x81, 0x83, 0x82, 0x81, 0x2A];
+        const options = {maxIdLength: 2, maxSizeLength: 2};
+        const element = new EbmlElement(TestFile.getFile(bytes), 0, 0, bytes.length, options);
+
+        const parser = element.getParser();
+        assert.isTrue(parser.read());
+        assert.instanceOf(parser.currentElement, EbmlElement);
+        assert.strictEqual(parser.currentElement.id, 0x81);
+
+        const nestedParser = parser.currentElement.getParser();
+        assert.strictEqual(nestedParser["_options"].maxIdLength, options.maxIdLength);
+        assert.strictEqual(nestedParser["_options"].maxSizeLength, options.maxSizeLength);
+        assert.isTrue(nestedParser.read());
+        assert.instanceOf(nestedParser.currentElement, EbmlElement);
+        assert.strictEqual(nestedParser.currentElement.id, 0x82);
+        assert.strictEqual(nestedParser.currentElement.getSafeUint(), 0x2A);
+        assert.isFalse(nestedParser.read());
+        assert.isFalse(parser.read());
+    }
+
+    @test
     public getString() {
         const testCases = [
             {bytes: [0x61, 0x62, 0x63, 0x00, 0x61, 0x62, 0x63], result: "abc"},

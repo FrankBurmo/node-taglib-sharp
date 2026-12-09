@@ -4,7 +4,7 @@ import DivxTag from "./divxTag";
 import Id3v2Tag from "../id3v2/id3v2Tag";
 import InfoTag from "./infoTag";
 import MovieIdTag from "./movieIdTag";
-import {Id3v2TagHeaderFlags} from "..";
+import {TagFlags as Id3v2TagHeaderFlags} from "../id3v2/enums";
 import {UnsupportedFormatError} from "../errors";
 
 export default class RiffTags extends CombinedTag {

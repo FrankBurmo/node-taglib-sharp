@@ -49,7 +49,8 @@ npm install --save node-taglib-sharp
 ## Development
 Use Node.js 24, then run `npm ci`, `npm run build`, `npm run lint`,
 `npm run typecheck-tests`, and `npm test`. Run `npm run test-unit-with-coverage`
-for unit-test coverage.
+for unit-test coverage. `npm run madge` checks source code for circular runtime
+dependencies; type-only imports and generated declaration files are excluded.
 
 ## Getting Started
 Getting started with node-taglib-sharp is surprisingly easy. The main entry point into the library
