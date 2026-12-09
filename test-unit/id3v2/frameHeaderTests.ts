@@ -20,8 +20,8 @@ import {NumberUtils} from "../../src/utils";
         // Act / Assert
         Testers.testTruthy((v: ByteVector) => FrameHeader.fromData(v, Id3v2Version.V23));
         Testers.testUint((v) => FrameHeader.fromData(testBytes, v));
-        assert.throws(() => FrameHeader.fromData(testBytes, 1));
-        assert.throws(() => FrameHeader.fromData(testBytes, 5));
+        assert.throws(() => FrameHeader.fromData(testBytes, 1 as Id3v2Version));
+        assert.throws(() => FrameHeader.fromData(testBytes, 5 as Id3v2Version));
     }
 
     @params([Id3v2Version.V22, 2], "v2")
@@ -189,7 +189,7 @@ import {NumberUtils} from "../../src/utils";
         const header = new FrameHeader(FrameIdentifiers.GEOB);
         header.dataLength = 123;
         // header.encryptionId = 234;
-        header.flags = 0xABCD;
+        header.flags = 0xABCD as FrameFlags;
         header.frameSize = 345;
         header.groupId = 0xDE;
 

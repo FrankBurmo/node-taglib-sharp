@@ -10,10 +10,6 @@ permissions:
 jobs:
   build-and-test:
     runs-on: windows-latest
-    env:
-      GIT_CONFIG_COUNT: 1
-      GIT_CONFIG_KEY_0: url.https://github.com/.insteadOf
-      GIT_CONFIG_VALUE_0: ssh://git@github.com/
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,10 +17,9 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-        env:
-          npm_config_allow_git: root
       - run: npm run build
+      - run: npm run lint
+      - run: npm run typecheck-tests
       - run: npm run test-unit-with-coverage
-        env:
-          # Mocha 10 must let ts-node load the decorator-based TypeScript tests.
-          NODE_OPTIONS: --no-experimental-strip-types
+      - run: npm run test-integration
+      - run: npm run generate-docs

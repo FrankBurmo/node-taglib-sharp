@@ -26,8 +26,7 @@ import {DateUtils, Guards, NumberUtils} from "../utils";
  * Extends {@link Tag} to provide support for reading and writing tags stored in the ID3v2 format.
  */
 export default class Id3v2Tag extends Tag {
-    private static _language: string = undefined;       // @TODO: Use the os-locale module to supply a
-                                                        // lazily loaded "default" locale
+    private static _language: string = undefined;
 
     private _extendedHeader: Id3v2ExtendedHeader;
     private _frameList: Frame[] = [];

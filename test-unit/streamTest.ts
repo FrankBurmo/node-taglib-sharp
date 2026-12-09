@@ -1,5 +1,5 @@
 import * as Chai from "chai";
-import * as ChaiAsPromised from "chai-as-promised";
+import ChaiAsPromised from "chai-as-promised";
 import * as fs from "fs";
 import {suite, test} from "@testdeck/mocha";
 

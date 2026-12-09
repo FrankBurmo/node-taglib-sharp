@@ -25,31 +25,6 @@ module.exports = {
                 "default": "array-simple"
             }
         ],
-        "@typescript-eslint/ban-types": [
-            "error",
-            {
-                "types": {
-                    "Object": {
-                        "message": "Avoid using the `Object` type. Did you mean `object`?"
-                    },
-                    "Function": {
-                        "message": "Avoid using the `Function` type. Prefer a specific function type."
-                    },
-                    "Boolean": {
-                        "message": "Avoid using the `Boolean` type. Did you mean `boolean`?"
-                    },
-                    "Number": {
-                        "message": "Avoid using the `Number` type. Did you mean `number`?"
-                    },
-                    "String": {
-                        "message": "Avoid using the `String` type. Did you mean `string`?"
-                    },
-                    "Symbol": {
-                        "message": "Avoid using the `Symbol` type. Did you mean `symbol`?"
-                    }
-                }
-            }
-        ],
         "@typescript-eslint/dot-notation": "error",
         "@typescript-eslint/explicit-function-return-type": [
             "error",
@@ -61,6 +36,7 @@ module.exports = {
         "@typescript-eslint/naming-convention": [
             "warn",
             { "selector": "default", "format": ["camelCase"] },
+            { "selector": "import", "format": ["camelCase", "PascalCase", "UPPER_CASE"] },
             { "selector": "typeLike", "format": ["PascalCase"] },
             { "selector": "property", "modifiers": ["private"], "format": ["camelCase"], "leadingUnderscore": "require" },
             { "selector": "property", "modifiers": ["static", "readonly"], "format": ["UPPER_CASE"] },
@@ -70,9 +46,11 @@ module.exports = {
         "@typescript-eslint/no-inferrable-types": 0,
         "@typescript-eslint/no-misused-new": "error",
         "@typescript-eslint/no-namespace": "error",
-        "@typescript-eslint/no-parameter-properties": "warn",
+        "@typescript-eslint/parameter-properties": "warn",
         "@typescript-eslint/no-shadow": "error",
-        "@typescript-eslint/no-unsafe-enum-comparison": "error",
+        // Binary format parsers compare raw numeric values and bitmasks with enum members.
+        "@typescript-eslint/no-unsafe-enum-comparison": "off",
+        "@typescript-eslint/no-unused-vars": ["error", { "args": "none", "caughtErrors": "none" }],
         "@typescript-eslint/prefer-namespace-keyword": "error",
         "@typescript-eslint/restrict-template-expressions": 0,
         "@typescript-eslint/triple-slash-reference": [

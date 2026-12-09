@@ -3,15 +3,15 @@
     "declaration": true,
     "experimentalDecorators": true,
     "inlineSources": true,
-    "module": "commonjs",
+    "module": "nodenext",
     "noImplicitAny": true,
     "outDir": "./dist",
     "sourceMap": true,
-    "baseUrl": ".",
-    "paths": {
-      "*": ["node_modules/*"]
-    },
-    "target": "es6"
+    "rootDir": "..",
+    "strict": false,
+    "types": ["node", "mocha"],
+    "useDefineForClassFields": false,
+    "target": "es2022"
   },
   "include": [ "./**/*" ]
 }

@@ -18,7 +18,7 @@ class TestDescriptor extends DescriptorBase {
     @test
     public invalidDataType() {
         // Act / Assert
-        assert.throws(() => new TestDescriptor("foo", 8888, "bar"));
+        assert.throws(() => new TestDescriptor("foo", 8888 as DataType, "bar"));
     }
 
     @test

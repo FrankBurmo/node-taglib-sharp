@@ -40,9 +40,16 @@ improved on the original TagLib, hence why this project exists.
 * ... More coming soon
 
 ## Installation
+Requires Node.js 24 or newer.
+
 ```
 npm install --save node-taglib-sharp
 ```
+
+## Development
+Use Node.js 24, then run `npm ci`, `npm run build`, `npm run lint`,
+`npm run typecheck-tests`, and `npm test`. Run `npm run test-unit-with-coverage`
+for unit-test coverage.
 
 ## Getting Started
 Getting started with node-taglib-sharp is surprisingly easy. The main entry point into the library
@@ -85,7 +92,5 @@ myFile.dispose();
 ## Known Issues
 * Maximum supported file size is 8192TB
   - Why is this an issue? 8192TB is yuuuuge, but .NET implementation supports 8192PB file sizes.
-  - The Node.js 12 [fs](https://nodejs.org/docs/latest-v12.x/api/fs.html) library only supports 
-    `integer` types for position arguments, which safely goes up to `2^52 - 1`. Node 15 supports
-    `number` or `biginteger` for position arguments which would increase supported sizes to 64-bit
-    integers. Please create issue if this is a blocker.
+  - File positions are currently represented as JavaScript numbers, limiting their precision.
+    Please create an issue if this is a blocker.

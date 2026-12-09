@@ -3,22 +3,22 @@
     "declaration": true,
     "experimentalDecorators": true,
     "inlineSources": true,
-    "module": "commonjs",
+    "module": "nodenext",
     "noImplicitAny": true,
     "outDir": "./dist",
+    "rootDir": "./src",
     "sourceMap": true,
-    "baseUrl": ".",
-    "paths": {
-      "*": ["node_modules/*"]
-    },
-    "target": "es6"
+    "strict": false,
+    "types": ["node"],
+    "useDefineForClassFields": false,
+    "target": "es2022"
   },
   "include": [
-    "./src/**/*",
-    ".eslintrc.js"
+    "./src/**/*"
   ],
   "typedocOptions": {
     "entryPoints": ["./src/index.ts"],
+    "plugin": ["typedoc-plugin-markdown"],
     "out": "docs/",
     "excludeInternal": true,
     "excludePrivate": true,

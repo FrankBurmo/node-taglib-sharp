@@ -818,9 +818,9 @@ const assert = Chai.assert;
     @test
     public toString_invalidOffset() {
         // Arrange, Act, Assert
-        assert.throws(() => { ByteVector.fromSize(0).toString(0.1); });
-        assert.throws(() => { ByteVector.fromSize(0).toString(-1); });
-        assert.throws(() => { ByteVector.fromSize(0).toString(1234); });
+        assert.throws(() => { ByteVector.fromSize(0).toString(0.1 as StringType); });
+        assert.throws(() => { ByteVector.fromSize(0).toString(-1 as StringType); });
+        assert.throws(() => { ByteVector.fromSize(0).toString(1234 as StringType); });
     }
 
     @test
@@ -884,7 +884,7 @@ const assert = Chai.assert;
     public toString_utf16Full() {
         // This test will change the last used utf16 encoding, so we'll restore it afterward
         const originalLastEncoding = Encoding["_lastUtf16Encoding"];
-        Encoding["_lastUtf16Encoding"] = 123;
+        Encoding["_lastUtf16Encoding"] = 123 as StringType;
 
         try {
             const str = ByteVector.fromString(TestConstants.testStrings.UTF16LEWithBOM.str, StringType.UTF16)

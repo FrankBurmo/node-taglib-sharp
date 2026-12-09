@@ -7,6 +7,11 @@ import {Guards, NumberUtils} from "../utils";
  */
 export enum ApeTagFooterFlags {
     /**
+     * No flags are set.
+     */
+    None = 0,
+
+    /**
      * Tag lacks a footer.
      */
     FooterAbsent = 0x40000000,
@@ -37,7 +42,7 @@ export class ApeTagFooter {
      */
     public static readonly SIZE = 32;
 
-    private _flags: ApeTagFooterFlags = 0;
+    private _flags: ApeTagFooterFlags = ApeTagFooterFlags.None;
     private _itemCount: number = 0;
     private _itemSize: number = 0;
     private _version: number = 0;

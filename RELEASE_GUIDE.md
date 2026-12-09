@@ -13,6 +13,7 @@
   * Fix anything reasonable to fix. Don't fix the unreasonable stuff.
 * Regenerate documentation
   * `npm run generate-docs`
+  * The current Markdown generator uses `enumerations/` rather than `enums/` for enum pages.
   
 ### Last-minute Checks
 * `npm run test-unit`
