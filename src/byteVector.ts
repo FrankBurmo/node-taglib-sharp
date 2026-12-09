@@ -1,4 +1,3 @@
-import * as IConv from "iconv-lite";
 import * as fs from "fs";
 import type {IFileAbstraction} from "./fileAbstraction";
 import type {IStream} from "./stream";
@@ -45,15 +44,15 @@ export enum StringType {
 }
 
 /**
- * Wrapper around the `iconv-lite` library to provide string encoding and decoding functionality.
+ * Provides string encoding and decoding functionality.
  */
 export class Encoding {
     private static readonly HEX_ENCODING_KEY = "hex";
     private static readonly ENCODINGS = new Map<StringType, Encoding>([
         [StringType.Latin1, new Encoding("latin1")],
         [StringType.UTF8, new Encoding("utf8")],
-        [StringType.UTF16BE, new Encoding("utf16-be")],
-        [StringType.UTF16LE, new Encoding("utf16-le")],
+        [StringType.UTF16BE, new Encoding("utf16be")],
+        [StringType.UTF16LE, new Encoding("utf16le")],
         [StringType.Hex, new Encoding(Encoding.HEX_ENCODING_KEY)]
     ]);
 
@@ -62,9 +61,9 @@ export class Encoding {
      */
     private static _lastUtf16Encoding: StringType = StringType.UTF16LE;
 
-    private readonly _encoding: string;
+    private readonly _encoding: BufferEncoding | "utf16be";
 
-    private constructor(encoding: string) {
+    private constructor(encoding: BufferEncoding | "utf16be") {
         this._encoding = encoding;
     }
 
@@ -111,14 +110,21 @@ export class Encoding {
             }, "");
         }
 
-        // @TODO: The next version of iconv-lite will add Uint8Array to the types for decode. Until
-        //    then, I have word it should work w/an 'unsafe' cast. See
-        //    https://github.com/ashtuchkin/iconv-lite/issues/293
-        return IConv.decode(<Buffer> data, this._encoding);
+        const bytes = Buffer.from(data);
+        const text = this._encoding === "utf16be"
+            ? bytes.subarray(0, bytes.length - bytes.length % 2).swap16().toString("utf16le")
+            : bytes.toString(this._encoding);
+        return this._encoding !== "latin1" && text.startsWith("\ufeff") ? text.substring(1) : text;
     }
 
     public encode(text: string): Uint8Array {
-        return IConv.encode(text, this._encoding);
+        if (this._encoding === "utf16be") {
+            return Buffer.from(text, "utf16le").swap16();
+        }
+        if (this._encoding === "latin1") {
+            text = text.replace(/[^\x00-\xff]/g, "?");
+        }
+        return Buffer.from(text, this._encoding);
     }
 }
 

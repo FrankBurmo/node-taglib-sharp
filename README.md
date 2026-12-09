@@ -41,6 +41,7 @@ improved on the original TagLib, hence why this project exists.
 
 ## Installation
 Requires Node.js 24 or newer.
+The library has no runtime npm dependencies.
 
 ```
 npm install --save node-taglib-sharp

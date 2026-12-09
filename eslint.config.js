@@ -1,22 +1,18 @@
-module.exports = {
-    "env": {
-        "browser": true,
-        "es6": true
+const typescriptEslint = require("@typescript-eslint/eslint-plugin");
+
+const config = {
+    "files": ["**/*.ts"],
+    "languageOptions": {
+        "parserOptions": {
+            "project": "tsconfig.json",
+            "tsconfigRootDir": __dirname,
+            "sourceType": "module"
+        }
     },
-    "extends": [
-        "plugin:@typescript-eslint/recommended"
-    ],
-    "parser": "@typescript-eslint/parser",
-    "parserOptions": {
-        "project": "tsconfig.json",
-        "sourceType": "module"
+    "plugins": {
+        "jsdoc": require("eslint-plugin-jsdoc"),
+        "prefer-arrow": require("eslint-plugin-prefer-arrow")
     },
-    "plugins": [
-        "eslint-plugin-import",
-        "eslint-plugin-jsdoc",
-        "eslint-plugin-prefer-arrow",
-        "@typescript-eslint"
-    ],
     "rules": {
         "@typescript-eslint/adjacent-overload-signatures": "error",
         "@typescript-eslint/array-type": [
@@ -116,3 +112,5 @@ module.exports = {
         "valid-typeof": "error"
     }
 };
+
+module.exports = [...typescriptEslint.configs["flat/recommended"], config];

@@ -1,5 +1,4 @@
 import * as Chai from "chai";
-import ChaiAsPromised from "chai-as-promised";
 import * as fs from "fs";
 import {suite, test} from "@testdeck/mocha";
 
@@ -9,8 +8,6 @@ import {ByteVector, StringType} from "../src/byteVector";
 import {SeekOrigin, Stream} from "../src/stream";
 import {Testers} from "./utilities/testers";
 
-// Setup chai
-Chai.use(ChaiAsPromised);
 const assert = Chai.assert;
 
 @suite class StreamTests {

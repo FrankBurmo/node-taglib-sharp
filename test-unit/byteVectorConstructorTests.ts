@@ -1,5 +1,5 @@
 import * as Chai from "chai";
-import ChaiAsPromised from "chai-as-promised";
+import {rejects} from "node:assert/strict";
 import * as StreamBuffers from "stream-buffers";
 import * as TypeMoq from "typemoq";
 import {suite, test} from "@testdeck/mocha";
@@ -11,8 +11,6 @@ import {IFileAbstraction} from "../src/fileAbstraction";
 import {IStream} from "../src/stream";
 import {Allow, Testers} from "./utilities/testers";
 
-// Setup chai
-Chai.use(ChaiAsPromised);
 const assert = Chai.assert;
 
 @suite class ByteVector_ConstructorTests {
@@ -1111,8 +1109,8 @@ const assert = Chai.assert;
     @test
     public async fromStream_noStream() {
         await Promise.all([
-            assert.isRejected(ByteVector.fromStream(undefined)),
-            assert.isRejected(ByteVector.fromStream(null))
+            rejects(ByteVector.fromStream(undefined)),
+            rejects(ByteVector.fromStream(null))
         ]);
     }
 

@@ -881,6 +881,38 @@ const assert = Chai.assert;
     }
 
     @test
+    public encoding_latin1ReplacesUnsupportedCharacters() {
+        const encoding = Encoding.getEncoding(StringType.Latin1);
+        assert.deepEqual(Array.from(encoding.encode("\u0080\u00ff\u0101😀")), [0x80, 0xff, 0x3f, 0x3f, 0x3f]);
+        assert.strictEqual(encoding.decode(new Uint8Array([0x80, 0xff])), "\u0080\u00ff");
+    }
+
+    @test
+    public encoding_unicodeStripsOnlyFirstBom() {
+        const utf8 = Encoding.getEncoding(StringType.UTF8);
+        const bytes = new Uint8Array([0x00, 0xef, 0xbb, 0xbf, 0xef, 0xbb, 0xbf, 0x41, 0x00]);
+        assert.strictEqual(utf8.decode(bytes.subarray(1, -1)), "\ufeffA");
+
+        assert.strictEqual(Encoding.getEncoding(StringType.UTF16LE).decode(
+            new Uint8Array([0xff, 0xfe, 0x41, 0x00, 0x99])
+        ), "A");
+        assert.strictEqual(Encoding.getEncoding(StringType.UTF16BE).decode(
+            new Uint8Array([0xfe, 0xff, 0x00, 0x41, 0x99])
+        ), "A");
+    }
+
+    @test
+    public encoding_utf16BigEndianPreservesCodeUnits() {
+        const encoding = Encoding.getEncoding(StringType.UTF16BE);
+        const text = "A😀\ud800";
+        const bytes = [0x00, 0x41, 0xd8, 0x3d, 0xde, 0x00, 0xd8, 0x00];
+        assert.deepEqual(Array.from(encoding.encode(text)), bytes);
+        const data = new Uint8Array(bytes);
+        assert.strictEqual(encoding.decode(data), text);
+        assert.deepEqual(Array.from(data), bytes);
+    }
+
+    @test
     public toString_utf16Full() {
         // This test will change the last used utf16 encoding, so we'll restore it afterward
         const originalLastEncoding = Encoding["_lastUtf16Encoding"];
