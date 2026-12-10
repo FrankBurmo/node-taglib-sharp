@@ -9,7 +9,7 @@ const root = path.resolve(__dirname, "..");
 const oxlint = path.join(root, "node_modules", "oxlint", "bin", "oxlint");
 const eslint = path.join(root, "node_modules", "eslint", "bin", "eslint.js");
 
-function lint(source) {
+function lint(source, referenceRules = {}, json = false) {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), "taglib-lint-"));
     try {
         const file = path.join(directory, "probe.ts");
@@ -27,10 +27,12 @@ function lint(source) {
                 {files: ["**/*.ts"], languageOptions: {parserOptions: {
                     project: ${JSON.stringify(tsconfig)},
                     tsconfigRootDir: ${JSON.stringify(directory)}
-                }}}
+                }}, rules: ${JSON.stringify(referenceRules)}}
             ];
         `);
-        const run = (cli, config) => spawnSync(process.execPath, [cli, "-c", config, file], {
+        const run = (cli, config) => spawnSync(process.execPath, [
+            cli, "-c", config, ...(json ? ["-f", "json"] : []), file
+        ], {
             cwd: directory,
             encoding: "utf8"
         });
@@ -78,6 +80,34 @@ test("Oxlint preserves the stricter TypeScript dot-notation rule", () => {
     assert.match(result.stdout + result.stderr, /dot-notation/);
 });
 
+test("Oxlint covers the remaining ESLint dot-notation checks", () => {
+    const source = [
+        'export const a = (x: { name: string }) => x["name"];',
+        'export const b = (x: { name: string } | null) => x?.["name"];',
+        'export const c = (x: { _hidden: string }) => x["_hidden"];',
+        'export const d = (x: { "not-valid": string }) => x["not-valid"];',
+        'export const e = (x: { class: string }) => x["class"];',
+        "export const f = (x: { name: string }) => x[`name`];",
+        "export const g = (x: Record<string, string>, key: string) => x[key];",
+        'export const h = (x: Record<string, string>) => x["name"];',
+        ""
+    ].join("\n");
+    const results = lint(source, {"dot-notation": ["error", {allowPattern: "^_.+"}]}, true);
+    assert.equal(results.oxlint.status, 1, results.oxlint.stderr);
+    assert.equal(results.eslint.status, 1, results.eslint.stderr);
+    const oxlintLines = JSON.parse(results.oxlint.stdout).diagnostics
+        .filter(diagnostic => diagnostic.code.includes("dot-notation"))
+        .map(diagnostic => diagnostic.labels[0].span.line);
+    const eslintLines = JSON.parse(results.eslint.stdout)[0].messages
+        .filter(diagnostic => diagnostic.ruleId === "dot-notation")
+        .map(diagnostic => diagnostic.line);
+    assert.deepEqual(eslintLines, [1, 2, 5, 6, 8]);
+    assert.ok(eslintLines.every(line => oxlintLines.includes(line)),
+        `Oxlint: ${oxlintLines}; ESLint: ${eslintLines}`);
+    assert.ok(oxlintLines.includes(3));
+    assert.ok(!eslintLines.includes(3));
+});
+
 test("ESLint retains the unsupported naming rule as a warning", () => {
     const {eslint: result} = lint("export const Bad_name: number = 1;\n");
     assert.equal(result.status, 0, result.stderr);
@@ -85,25 +115,132 @@ test("ESLint retains the unsupported naming rule as a warning", () => {
     assert.match(result.stdout + result.stderr, /warning/);
 });
 
-test("ESLint retains the TypeScript shadow rule", () => {
-    const {eslint: result} = lint(
-        "export const value = 1;\n" +
-        "export const read = (value: number): number => value;\n"
-    );
-    assert.equal(result.status, 1, result.stderr);
-    assert.match(result.stdout + result.stderr, /@typescript-eslint\/no-shadow/);
+test("ESLint retains checks for invalid this and undefined initialization", () => {
+    const invalid = lint(
+        "export const read = (): unknown => this;\n" +
+        "export let value: string | undefined = undefined;\n"
+    ).eslint;
+    assert.equal(invalid.status, 1, invalid.stderr);
+    assert.match(invalid.stdout + invalid.stderr, /no-invalid-this/);
+    assert.match(invalid.stdout + invalid.stderr, /no-undef-init/);
+
+    const valid = lint(
+        "export class Example { read(): unknown { return this; } }\n" +
+        "export const read = (undefined: string): string => { let value = undefined; return value; };\n"
+    ).eslint;
+    assert.equal(valid.status, 0, valid.stdout + valid.stderr);
+    assert.doesNotMatch(valid.stdout + valid.stderr, /no-invalid-this|no-undef-init/);
 });
 
-test("ESLint retains JSDoc alignment checking", () => {
-    const {eslint: result} = lint(
+test("ESLint only runs the remaining rules on source files", async () => {
+    const {ESLint} = require("eslint");
+    const config = await new ESLint({cwd: root}).calculateConfigForFile(path.join(root, "src", "utils.ts"));
+    const active = Object.entries(config.rules)
+        .filter(([, settings]) => settings[0] !== 0)
+        .map(([name]) => name)
+        .sort();
+    assert.deepEqual(active, ["@typescript-eslint/naming-convention", "no-invalid-this", "no-undef-init"]);
+});
+
+test("Oxlint matches the TypeScript shadow rule for value and type scopes", () => {
+    const cases = [
+        ["export const value = 1;\nexport const read = (value: number): number => value;\n", true],
+        ["type Value = string;\nexport const read = (Value: Value): string => Value;\n", false],
+        ["export const value = 1;\nexport type Fn = (value: string) => string;\n", false],
+        ["export type Foo = string;\nexport const read = <Foo>(x: Foo): Foo => x;\n", true],
+        ["export const A = 1;\nexport enum Example { A = A }\n", true]
+    ];
+    for (const [source, expected] of cases) {
+        const results = lint(source, {"@typescript-eslint/no-shadow": "error"});
+        for (const [tool, result] of Object.entries(results)) {
+            assert.ok(result.status === 0 || result.status === 1, result.stderr);
+            assert.equal(/no-shadow/.test(result.stdout + result.stderr), expected, `${tool}: ${source}`);
+        }
+    }
+});
+
+test("Oxlint enforces JSDoc alignment", () => {
+    const {oxlint: result} = lint(
         "/**\n * First line.\n  * Misaligned line.\n */\nexport const value = 1;\n"
     );
     assert.equal(result.status, 1, result.stderr);
-    assert.match(result.stdout + result.stderr, /jsdoc\/check-alignment/);
+    assert.match(result.stdout + result.stderr, /jsdoc-js\(check-alignment\)/);
 });
 
-test("ESLint retains the prefer-arrow plugin", () => {
-    const {eslint: result} = lint("export function example(): number { return 1; }\n");
+test("Oxlint enforces the prefer-arrow rule", () => {
+    const {oxlint: result} = lint("export function example(): number { return 1; }\n");
     assert.equal(result.status, 1, result.stderr);
-    assert.match(result.stdout + result.stderr, /prefer-arrow\/prefer-arrow-functions/);
+    assert.match(result.stdout + result.stderr, /prefer-arrow\(prefer-arrow-functions\)/);
+});
+
+test("Oxlint accepts aligned JSDoc and arrow functions", () => {
+    const {oxlint: result} = lint(
+        "/**\n * Description.\n */\nexport const example = (): number => 1;\n"
+    );
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+});
+
+test("Oxlint matches ESLint formatting rules, severities and the 120-character limit", () => {
+    const rules = {
+        "max-len": ["warn", {code: 120}],
+        "new-parens": "error",
+        "no-multiple-empty-lines": "warn",
+        "no-trailing-spaces": "error",
+        "spaced-comment": ["error", "always"]
+    };
+    const source = [
+        `// ${"x".repeat(117)}`,
+        `// ${"x".repeat(118)}`,
+        "export const value = new Date;",
+        "//bad",
+        "export const other = 1; ",
+        "",
+        "",
+        "",
+        "export const last = 2;",
+        ""
+    ].join("\n");
+    const results = lint(source, rules, true);
+    assert.equal(results.oxlint.status, 1, results.oxlint.stderr);
+    assert.equal(results.eslint.status, 1, results.eslint.stderr);
+
+    const oxlintDiagnostics = JSON.parse(results.oxlint.stdout).diagnostics
+        .filter(diagnostic => diagnostic.code.startsWith("@stylistic("))
+        .map(diagnostic => ({
+            rule: diagnostic.code.slice("@stylistic(".length, -1),
+            severity: diagnostic.severity,
+            line: diagnostic.labels[0].span.line
+        }));
+    const eslintDiagnostics = JSON.parse(results.eslint.stdout)[0].messages
+        .filter(diagnostic => Object.hasOwn(rules, diagnostic.ruleId))
+        .map(diagnostic => ({
+            rule: diagnostic.ruleId,
+            severity: diagnostic.severity === 1 ? "warning" : "error",
+            line: diagnostic.line
+        }));
+    const order = (left, right) => left.rule.localeCompare(right.rule) || left.line - right.line;
+    assert.deepEqual(oxlintDiagnostics.sort(order), eslintDiagnostics.sort(order));
+    assert.deepEqual(oxlintDiagnostics.map(diagnostic => diagnostic.rule).sort(), Object.keys(rules).sort());
+    assert.deepEqual(oxlintDiagnostics.find(diagnostic => diagnostic.rule === "max-len"), {
+        rule: "max-len", severity: "warning", line: 2
+    });
+
+    const remaining = lint(source, {}, true).eslint;
+    assert.equal(remaining.status, 0, remaining.stderr);
+    assert.ok(JSON.parse(remaining.stdout)[0].messages.every(diagnostic => !Object.hasOwn(rules, diagnostic.ruleId)));
+});
+
+test("a line-length warning does not fail lint", () => {
+    const source = `// ${"x".repeat(118)}\nexport const value = 1;\n`;
+    const results = lint(source, {"max-len": ["warn", {code: 120}]}, true);
+    assert.equal(results.oxlint.status, 0, results.oxlint.stderr);
+    assert.equal(results.eslint.status, 0, results.eslint.stderr);
+    const diagnostics = JSON.parse(results.oxlint.stdout).diagnostics;
+    assert.ok(diagnostics.some(diagnostic =>
+        diagnostic.code === "@stylistic(max-len)" && diagnostic.severity === "warning"));
+});
+
+test("Oxlint accepts correctly formatted code", () => {
+    const {oxlint: result} = lint("// Valid comment.\nexport const value = new Date();\n");
+    assert.equal(result.status, 0, result.stdout + result.stderr);
 });
