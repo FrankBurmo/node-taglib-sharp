@@ -101,8 +101,14 @@ npm run typecheck-tests
 npm test
 ```
 
-`npm test` runs the dependency-cycle tool tests, the staged strict-null check and its test, bounded
-deterministic input mutations, unit tests and integration tests. `npm run test-fuzz` runs the
+`npm run lint` runs Oxlint with type-aware rules followed by ESLint for rules not yet migrated.
+For editor diagnostics, use the Oxc and ESLint extensions; both configurations are needed.
+The TypeScript 7 compiler builds and type-checks the project. TypeScript 6 remains installed as a
+compatibility API for tools including ESLint, ts-node and TypeDoc.
+
+`npm test` runs the lint and dependency-cycle tool tests, the staged strict-null check and its test,
+bounded deterministic input mutations, unit tests and integration tests. `npm run test-lint` checks
+the hybrid lint configuration, and `npm run test-fuzz` runs the
 mutation tests separately. Each fixture is read in a child process with a 15-second timeout, a
 128 MiB V8 heap limit and a 16 MiB limit on individual `Uint8Array` allocations. These test limits
 are not runtime limits and do not bound total process memory.

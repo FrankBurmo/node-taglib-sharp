@@ -19,6 +19,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run lint
+      - run: npm run test-lint
       - run: npm run check-cycles
       - run: npm run check-strict-null
       - run: npm run test-strict-null

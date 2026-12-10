@@ -1,4 +1,6 @@
 const typescriptEslint = require("@typescript-eslint/eslint-plugin");
+const oxlint = require("eslint-plugin-oxlint");
+const oxlintConfig = require("./.oxlintrc.json");
 
 const config = {
     "files": ["**/*.ts"],
@@ -113,4 +115,8 @@ const config = {
     }
 };
 
-module.exports = [...typescriptEslint.configs["flat/recommended"], config];
+module.exports = [
+    ...typescriptEslint.configs["flat/recommended"],
+    config,
+    ...oxlint.buildFromOxlintConfig(oxlintConfig)
+];

@@ -176,7 +176,7 @@ export class FileUtils {
     }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
+// oxlint-disable-next-line typescript/no-unsafe-function-type
 export type TypeReference<T> = Function & { prototype: T };
 
 export class ArrayUtils {
