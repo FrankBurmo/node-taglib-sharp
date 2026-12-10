@@ -115,21 +115,64 @@ test("ESLint retains the unsupported naming rule as a warning", () => {
     assert.match(result.stdout + result.stderr, /warning/);
 });
 
-test("ESLint retains checks for invalid this and undefined initialization", () => {
-    const invalid = lint(
-        "export const read = (): unknown => this;\n" +
-        "export let value: string | undefined = undefined;\n"
-    ).eslint;
-    assert.equal(invalid.status, 1, invalid.stderr);
-    assert.match(invalid.stdout + invalid.stderr, /no-invalid-this/);
-    assert.match(invalid.stdout + invalid.stderr, /no-undef-init/);
+test("Oxlint matches ESLint for this binding and undefined initialization", () => {
+    const source = [
+        "export const invalid = (): unknown => this;",
+        "export const obj = { read(): unknown { return this; } };",
+        "export class Example { field = this; read(): unknown { return this; } }",
+        "export function Constructor(): unknown { return this; }",
+        "export function invalidFunction(): unknown { return this; }",
+        "export const valid = undefined;",
+        "export let redundant: string | undefined = undefined;",
+        "export const shadow = (undefined: string): string => { let value = undefined; return value; };",
+        'export const reset = (): void => { let value: string | undefined = undefined; value = "set"; };',
+        "export const defaults = ({value = undefined}: {value?: string}): string | undefined => value;",
+        "export const nested = { read(): () => unknown { return () => this; } };",
+        ""
+    ].join("\n");
+    const rules = {"no-invalid-this": "error", "no-undef-init": "error"};
+    const results = lint(source, rules, true);
+    assert.equal(results.oxlint.status, 1, results.oxlint.stderr);
+    assert.equal(results.eslint.status, 1, results.eslint.stderr);
+    const oxlintDiagnostics = JSON.parse(results.oxlint.stdout).diagnostics
+        .filter(diagnostic => diagnostic.code.startsWith("eslint-js("))
+        .map(diagnostic => ({
+            rule: diagnostic.code.slice("eslint-js(".length, -1),
+            severity: diagnostic.severity,
+            line: diagnostic.labels[0].span.line
+        }));
+    const eslintDiagnostics = JSON.parse(results.eslint.stdout)[0].messages
+        .filter(diagnostic => Object.hasOwn(rules, diagnostic.ruleId))
+        .map(diagnostic => ({
+            rule: diagnostic.ruleId,
+            severity: diagnostic.severity === 1 ? "warning" : "error",
+            line: diagnostic.line
+        }));
+    const order = (left, right) => left.line - right.line || left.rule.localeCompare(right.rule);
+    assert.deepEqual(oxlintDiagnostics.sort(order), eslintDiagnostics.sort(order));
+    assert.deepEqual(oxlintDiagnostics.map(diagnostic => [diagnostic.rule, diagnostic.line]), [
+        ["no-invalid-this", 1],
+        ["no-invalid-this", 5],
+        ["no-undef-init", 7],
+        ["no-undef-init", 9]
+    ]);
 
-    const valid = lint(
-        "export class Example { read(): unknown { return this; } }\n" +
-        "export const read = (undefined: string): string => { let value = undefined; return value; };\n"
-    ).eslint;
-    assert.equal(valid.status, 0, valid.stdout + valid.stderr);
-    assert.doesNotMatch(valid.stdout + valid.stderr, /no-invalid-this|no-undef-init/);
+    const remaining = lint(source, {}, true).eslint;
+    assert.ok(remaining.status === 0 || remaining.status === 1, remaining.stderr);
+    assert.ok(JSON.parse(remaining.stdout)[0].messages.every(diagnostic => !Object.hasOwn(rules, diagnostic.ruleId)));
+});
+
+test("Oxlint honors inline exceptions for migrated core rules", () => {
+    const source = [
+        "// oxlint-disable-next-line eslint-js/no-invalid-this",
+        "export const read = (): unknown => this;",
+        "// oxlint-disable-next-line eslint-js/no-undef-init",
+        "export let value: string | undefined = undefined;",
+        'value = "set";',
+        ""
+    ].join("\n");
+    const {oxlint: result} = lint(source);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
 });
 
 test("ESLint only runs the remaining rules on source files", async () => {
@@ -139,7 +182,7 @@ test("ESLint only runs the remaining rules on source files", async () => {
         .filter(([, settings]) => settings[0] !== 0)
         .map(([name]) => name)
         .sort();
-    assert.deepEqual(active, ["@typescript-eslint/naming-convention", "no-invalid-this", "no-undef-init"]);
+    assert.deepEqual(active, ["@typescript-eslint/naming-convention"]);
 });
 
 test("Oxlint matches the TypeScript shadow rule for value and type scopes", () => {

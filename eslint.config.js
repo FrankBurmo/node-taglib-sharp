@@ -25,8 +25,6 @@ module.exports = [{
             { "selector": "property", "modifiers": ["static", "readonly"], "format": ["UPPER_CASE"] },
             { "selector": "property", "modifiers": ["private", "static", "readonly"], "format": ["UPPER_CASE"], "leadingUnderscore": "forbid" },
             { "selector": "enumMember", "format": ["PascalCase"] }
-        ],
-        "no-invalid-this": "error",
-        "no-undef-init": "error"
+        ]
     }
 }];

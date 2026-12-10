@@ -102,9 +102,9 @@ npm test
 ```
 
 `npm run lint` runs Oxlint with type-aware rules followed by ESLint for rules not yet migrated.
-Oxlint also runs JSDoc alignment, prefer-arrow and formatting rules through JavaScript plugins;
-Oxlint's JavaScript plugin support is currently alpha. ESLint still enforces naming conventions,
-`no-invalid-this`, and `no-undef-init`; its Oxlint overlap has been removed.
+Oxlint also runs JSDoc alignment, prefer-arrow, formatting and some ESLint core rules through
+JavaScript plugins; Oxlint's JavaScript plugin support is currently alpha. ESLint still enforces
+naming conventions.
 For editor diagnostics, use the Oxc and ESLint extensions; both configurations are needed.
 The TypeScript 7 compiler builds and type-checks the project. TypeScript 6 remains installed as a
 compatibility API for tools including ESLint, ts-node and TypeDoc.

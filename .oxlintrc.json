@@ -3,6 +3,7 @@
   "plugins": ["typescript"],
   "jsPlugins": [
     { "name": "jsdoc-js", "specifier": "eslint-plugin-jsdoc" },
+    { "name": "eslint-js", "specifier": "oxlint-plugin-eslint" },
     "eslint-plugin-prefer-arrow",
     "@stylistic/eslint-plugin"
   ],
@@ -58,6 +59,8 @@
     "use-isnan": "error",
     "valid-typeof": "error",
     "jsdoc-js/check-alignment": "error",
+    "eslint-js/no-invalid-this": "error",
+    "eslint-js/no-undef-init": "error",
     "prefer-arrow/prefer-arrow-functions": "error",
     "@stylistic/max-len": ["warn", { "code": 120 }],
     "@stylistic/new-parens": "error",
