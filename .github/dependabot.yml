@@ -15,7 +15,7 @@ updates:
       prefix: "ci"
 
   - package-ecosystem: "npm"
-    directory: "/bitbucket-audit"
+    directory: "/"
     schedule:
       interval: "monthly"
     groups:
