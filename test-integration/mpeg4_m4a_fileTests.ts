@@ -1,4 +1,6 @@
 import * as fs from "fs";
+import * as os from "os";
+import * as path from "path";
 import {assert} from "chai";
 import {suite, test} from "@testdeck/mocha";
 
@@ -98,6 +100,98 @@ import {StandardFileTests, TestTagLevel} from "./utilities/standardFileTests";
             Mpeg4_m4a_FileTests.tmpFilePath,
             TestTagLevel.Medium
         );
+    }
+
+    @test
+    public safeSaveReplacesOnlyAfterSuccessfulSave() {
+        const directory = fs.mkdtempSync(path.join(os.tmpdir(), "taglib-safe-test-"));
+        const target = path.join(directory, "test.m4a");
+        try {
+            fs.copyFileSync(Mpeg4_m4a_FileTests.sampleFilePath, target);
+            const original = fs.readFileSync(target);
+
+            assert.throws(() => File.saveSafely(target, file => {
+                file.tag.title = "Discarded title";
+                file.save();
+                throw new Error("Injected edit failure");
+            }), /Injected edit failure/);
+            assert.deepStrictEqual(fs.readFileSync(target), original);
+            assert.deepStrictEqual(fs.readdirSync(directory), ["test.m4a"]);
+
+            assert.throws(() => File.saveSafely(target, file => {
+                file.markAsCorrupt("Injected corruption");
+            }), /not writable/);
+            assert.deepStrictEqual(fs.readFileSync(target), original);
+            assert.deepStrictEqual(fs.readdirSync(directory), ["test.m4a"]);
+
+            const nativeFs: typeof import("fs") = require("fs");
+            const originalCopy = nativeFs.copyFileSync;
+            try {
+                Object.defineProperty(nativeFs, "copyFileSync", {
+                    configurable: true,
+                    writable: true,
+                    value: (source: fs.PathLike, destination: fs.PathLike, flags: number) => {
+                        originalCopy(source, destination, flags);
+                        throw new Error("Injected copy failure");
+                    }
+                });
+                assert.throws(() => File.saveSafely(target, () => undefined), /Injected copy failure/);
+            } finally {
+                Object.defineProperty(nativeFs, "copyFileSync", {configurable: true, writable: true, value: originalCopy});
+            }
+            assert.deepStrictEqual(fs.readFileSync(target), original);
+            assert.deepStrictEqual(fs.readdirSync(directory), ["test.m4a"]);
+
+            const originalWrite = nativeFs.writeSync;
+            try {
+                Object.defineProperty(nativeFs, "writeSync", {
+                    configurable: true,
+                    writable: true,
+                    value: (fd: number, buffer: Uint8Array, offset: number, length: number, position: number) => {
+                        originalWrite(fd, buffer, offset, length, position);
+                        throw new Error("Injected write failure");
+                    }
+                });
+                assert.throws(() => File.saveSafely(target, file => {
+                    file.tag.title = "Discarded after write";
+                }), /Injected write failure/);
+            } finally {
+                Object.defineProperty(nativeFs, "writeSync", {configurable: true, writable: true, value: originalWrite});
+            }
+            assert.deepStrictEqual(fs.readFileSync(target), original);
+            assert.deepStrictEqual(fs.readdirSync(directory), ["test.m4a"]);
+
+            const originalRename = nativeFs.renameSync;
+            try {
+                Object.defineProperty(nativeFs, "renameSync", {
+                    configurable: true,
+                    writable: true,
+                    value: () => { throw new Error("Injected rename failure"); }
+                });
+                assert.throws(() => File.saveSafely(target, file => {
+                    file.tag.title = "Discarded after save";
+                }), /Injected rename failure/);
+            } finally {
+                Object.defineProperty(nativeFs, "renameSync", {configurable: true, writable: true, value: originalRename});
+            }
+            assert.deepStrictEqual(fs.readFileSync(target), original);
+            assert.deepStrictEqual(fs.readdirSync(directory), ["test.m4a"]);
+
+            assert.throws(() => File.saveSafely(target, async () => undefined), /synchronous/);
+            assert.throws(() => File.saveSafely(directory, () => undefined), /regular file/);
+
+            File.saveSafely(target, file => { file.tag.title = "Saved safely"; });
+            const saved = File.createFromPath(target);
+            try {
+                assert.strictEqual(saved.tag.title, "Saved safely");
+            } finally {
+                saved.dispose();
+            }
+            assert.deepStrictEqual(fs.readdirSync(directory), ["test.m4a"]);
+        } finally {
+            if (fs.existsSync(target)) { fs.unlinkSync(target); }
+            fs.rmdirSync(directory);
+        }
     }
 
     @test

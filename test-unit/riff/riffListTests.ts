@@ -126,6 +126,20 @@ const sampleNestedList = ByteVector.concatenate(
         RiffList_ConstructorTests.verifySample(nestedList);
     }
 
+    @test
+    public fromFile_rejectsEntriesOutsideList() {
+        const data = ByteVector.concatenate(
+            ByteVector.fromString("LIST", StringType.Latin1),
+            ByteVector.fromUint(12, false),
+            ByteVector.fromString("INFO", StringType.Latin1),
+            ByteVector.fromString("INAM", StringType.Latin1),
+            ByteVector.fromUint(100, false),
+            ByteVector.fromSize(100)
+        );
+        const list = RiffList.fromFile(TestFile.getFile(data), 0);
+        assert.throws(() => list.valueCount, /beyond its parent/);
+    }
+
     private static verifySample(list: RiffList): void {
         assert.isOk(list);
         assert.isFalse(list.isLoaded);

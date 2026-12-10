@@ -20,6 +20,24 @@ import {Allow, TagTesters, Testers} from "../utilities/testers";
     }
 
     @test
+    public fromData_rejectsTruncatedAndExcessiveFields() {
+        const parse = (data: ByteVector) => XiphComment.fromData(data, false);
+        assert.throws(() => parse(ByteVector.fromByteArray([0])), /vendor length/);
+        assert.throws(() => parse(ByteVector.fromUint(100, false)), /vendor/);
+        assert.throws(() => parse(ByteVector.fromUint(0, false)), /count/);
+        assert.throws(() => parse(ByteVector.concatenate(
+            ByteVector.fromUint(0, false), ByteVector.fromUint(0xffffffff, false)
+        )), /count/);
+        assert.throws(() => parse(ByteVector.concatenate(
+            ByteVector.fromUint(0, false), ByteVector.fromUint(1, false), ByteVector.fromUint(10, false)
+        )), /extends/);
+        assert.throws(() => parse(ByteVector.concatenate(
+            ByteVector.fromUint(0, false), ByteVector.fromUint(2, false),
+            ByteVector.fromUint(4, false), ByteVector.fromString("A=bc", StringType.UTF8)
+        )), /length/);
+    }
+
+    @test
     public fromData_noData() {
         // Arrange
         const data = ByteVector.concatenate(

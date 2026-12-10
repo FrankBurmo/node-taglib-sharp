@@ -182,10 +182,11 @@ export default class Mpeg4FileParser {
      *     apply to the range.
      */
     private parseBoxHeadersFromStartEndAndParents(start: number, end: number, parents: Mpeg4BoxHeader[]): void {
+        Mpeg4Utils.checkDepth(parents ? parents.length : 0);
         let header: Mpeg4BoxHeader;
 
         for (let position = start; position < end; position += header.totalBoxSize) {
-            header = Mpeg4BoxHeader.fromFileAndPosition(this._file, position);
+            header = Mpeg4BoxHeader.fromFileAndPosition(this._file, position, end);
 
             if (!this._moovTree && ByteVector.equals(header.boxType, Mpeg4BoxType.MOOV)) {
                 const newParents = Mpeg4Utils.addParent(parents, header);
@@ -220,10 +221,11 @@ export default class Mpeg4FileParser {
      * @param parents An array of {{@link Mpeg4BoxHeader}} parents.
      */
     private parseTagFromStartEndAndParents(start: number, end: number, parents: Mpeg4BoxHeader[]): void {
+        Mpeg4Utils.checkDepth(parents ? parents.length : 0);
         let header: Mpeg4BoxHeader;
 
         for (let position = start; position < end; position += header.totalBoxSize) {
-            header = Mpeg4BoxHeader.fromFileAndPosition(this._file, position);
+            header = Mpeg4BoxHeader.fromFileAndPosition(this._file, position, end);
 
             if (ByteVector.equals(header.boxType, Mpeg4BoxType.MOOV)) {
                 this.parseTagFromStartEndAndParents(
@@ -270,10 +272,11 @@ export default class Mpeg4FileParser {
         handler: IsoHandlerBox,
         parents: Mpeg4BoxHeader[]
     ): void {
+        Mpeg4Utils.checkDepth(parents ? parents.length : 0);
         let header: Mpeg4BoxHeader;
 
         for (let position = start; position < end; position += header.totalBoxSize) {
-            header = Mpeg4BoxHeader.fromFileAndPosition(this._file, position);
+            header = Mpeg4BoxHeader.fromFileAndPosition(this._file, position, end);
             const type = header.boxType;
 
             if (ByteVector.equals(type, Mpeg4BoxType.MOOV)) {
@@ -337,14 +340,17 @@ export default class Mpeg4FileParser {
      * @param start A value specifying the seek position at which to start reading.
      * @param end A value specifying the seek position at which to stop reading.
      */
-    private parseChunkOffsetsFromStartAndEnd(start: number, end: number): void {
+    private parseChunkOffsetsFromStartAndEnd(start: number, end: number, depth: number = 0): void {
+        Mpeg4Utils.checkDepth(depth);
         let header: Mpeg4BoxHeader;
 
         for (let position = start; position < end; position += header.totalBoxSize) {
-            header = Mpeg4BoxHeader.fromFileAndPosition(this._file, position);
+            header = Mpeg4BoxHeader.fromFileAndPosition(this._file, position, end);
 
             if (ByteVector.equals(header.boxType, Mpeg4BoxType.MOOV)) {
-                this.parseChunkOffsetsFromStartAndEnd(header.headerSize + position, header.totalBoxSize + position);
+                this.parseChunkOffsetsFromStartAndEnd(
+                    header.headerSize + position, header.totalBoxSize + position, depth + 1
+                );
             } else if (
                 ByteVector.equals(header.boxType, Mpeg4BoxType.MOOV) ||
                 ByteVector.equals(header.boxType, Mpeg4BoxType.MDIA) ||
@@ -352,7 +358,9 @@ export default class Mpeg4FileParser {
                 ByteVector.equals(header.boxType, Mpeg4BoxType.STBL) ||
                 ByteVector.equals(header.boxType, Mpeg4BoxType.TRAK)
             ) {
-                this.parseChunkOffsetsFromStartAndEnd(header.headerSize + position, header.totalBoxSize + position);
+                this.parseChunkOffsetsFromStartAndEnd(
+                    header.headerSize + position, header.totalBoxSize + position, depth + 1
+                );
             } else if (
                 ByteVector.equals(header.boxType, Mpeg4BoxType.STCO) ||
                 ByteVector.equals(header.boxType, Mpeg4BoxType.CO64)

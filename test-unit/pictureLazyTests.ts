@@ -64,8 +64,29 @@ const assert = Chai.assert;
 
         // Act / Assert
         Testers.testTruthy((v: IFileAbstraction) => { PictureLazy.fromFile(v, 0 , 0); });
-        Testers.testInt((v: number) => { PictureLazy.fromFile(mockFile.object, v, 0); });
-        Testers.testInt((v: number) => { PictureLazy.fromFile(mockFile.object, v, 0); }, Allow.Undefined);
+        Testers.testSafeUint((v: number) => { PictureLazy.fromFile(mockFile.object, v, 0); });
+        Testers.testSafeUint((v: number) => { PictureLazy.fromFile(mockFile.object, 0, v); }, Allow.Undefined);
+    }
+
+    @test
+    public fromFile_rejectsTruncatedAndStalledReads() {
+        const data = ByteVector.fromString("abc", StringType.Latin1);
+        const stream = new TestStream(data, false);
+        const file: IFileAbstraction = {
+            name: "test.jpg",
+            readStream: stream,
+            writeStream: stream,
+            closeStream: () => undefined
+        };
+        const truncated = PictureLazy.fromFile(file, 0, Number.MAX_SAFE_INTEGER);
+        assert.throws(() => truncated.load(), /beyond/);
+        assert.isFalse(truncated.isLoaded);
+        assert.throws(() => truncated.load(), /beyond/);
+
+        stream.read = () => 0;
+        const stalled = PictureLazy.fromFile(file, 0, 3);
+        assert.throws(() => stalled.load(), /complete picture/);
+        assert.isFalse(stalled.isLoaded);
     }
 
     @test

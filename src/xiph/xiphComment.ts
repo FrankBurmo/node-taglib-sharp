@@ -1,6 +1,7 @@
 import XiphPicture from "./xiphPicture";
 import XiphSettings from "./xiphSettings";
 import {ByteVector, StringType} from "../byteVector";
+import {CorruptFileError} from "../errors";
 import {IPicture, Picture} from "../picture";
 import {Tag, TagTypes} from "../tag";
 import {DateUtils, Guards} from "../utils";
@@ -42,20 +43,38 @@ export default class XiphComment extends Tag {
         // The first thing in the comment data is the vendor ID length, followed by a UTF8 string
         // with the vendor ID.
         let pos = 0;
+        if (data.length < 4) {
+            throw new CorruptFileError("Truncated Xiph vendor length");
+        }
         const vendorLength = data.subarray(pos, 4).toUint(false);
         pos += 4;
+        if (vendorLength > data.length - pos) {
+            throw new CorruptFileError("Xiph vendor extends beyond the comment data");
+        }
         xiphComment._vendorId = data.subarray(pos, vendorLength).toString(StringType.UTF8);
         pos += vendorLength;
 
         // Next, the number of fields in the comment vector
+        if (data.length - pos < 4) {
+            throw new CorruptFileError("Truncated Xiph comment count");
+        }
         const commentFields = data.subarray(pos, 4).toUint(false);
         pos += 4;
+        if (commentFields > Math.floor((data.length - pos) / 4)) {
+            throw new CorruptFileError("Xiph comment count exceeds the available data");
+        }
 
         for (let i = 0; i < commentFields; i++) {
             // Each comment field is in the format KEY=value in a UTF8 string and has a 32-bit uint
             // before it with the length.
+            if (data.length - pos < 4) {
+                throw new CorruptFileError("Truncated Xiph comment length");
+            }
             const commentLength = data.subarray(pos, 4).toUint(false);
             pos += 4;
+            if (commentLength > data.length - pos) {
+                throw new CorruptFileError("Xiph comment extends beyond the available data");
+            }
             const comment = data.subarray(pos, commentLength).toString(StringType.UTF8);
             pos += commentLength;
 

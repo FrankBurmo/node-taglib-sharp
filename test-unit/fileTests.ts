@@ -585,7 +585,7 @@ import {Testers} from "./utilities/testers";
             closeStream: () => undefined
         });
 
-        assert.strictEqual(file.readBlock(5).toString(StringType.Latin1), "abc");
+        assert.strictEqual(file.readBlock(Number.MAX_SAFE_INTEGER).toString(StringType.Latin1), "abc");
         assert.strictEqual(file.readBlock(1).length, 0);
     }
 

@@ -130,6 +130,31 @@ class Mpeg4Tests {
     }
 
     @test
+    public chunkOffsetsRejectInvalidCountsAndUnsafeValues() {
+        for (const [type, factory] of [
+            ["stco", IsoChunkOffsetBox],
+            ["co64", IsoChunkLargeOffsetBox]
+        ] as const) {
+            const data = ByteVector.concatenate(
+                ByteVector.fromUint(16), ByteVector.fromString(type, StringType.Latin1),
+                ByteVector.fromUint(0), ByteVector.fromUint(0xffffffff)
+            );
+            const file = TestFile.getFile(data);
+            const header = Mpeg4BoxHeader.fromFileAndPosition(file, 0);
+            assert.throws(() => factory.fromFile(header, file, undefined), /count/);
+        }
+        const data = ByteVector.concatenate(
+            ByteVector.fromUint(24), ByteVector.fromString("co64", StringType.Latin1),
+            ByteVector.fromUint(0), ByteVector.fromUint(1), ByteVector.fromUlong(9007199254740992n)
+        );
+        const file = TestFile.getFile(data);
+        assert.throws(
+            () => IsoChunkLargeOffsetBox.fromFile(Mpeg4BoxHeader.fromFileAndPosition(file, 0), file, undefined),
+            /safe integer/
+        );
+    }
+
+    @test
     public boxHeaderSupportsShrinking() {
         const data = ByteVector.concatenate(
             ByteVector.fromUint(32),
@@ -142,5 +167,61 @@ class Mpeg4Tests {
         assert.strictEqual(header.overwrite(file, -8), -8);
         assert.strictEqual(header.totalBoxSize, 24);
         assert.throws(() => header.overwrite(file, -100));
+    }
+
+    @test
+    public boxHeaderValidatesSizesAndParentBoundaries() {
+        const header = (bytes: number[], end?: number) =>
+            Mpeg4BoxHeader.fromFileAndPosition(TestFile.getFile(bytes), 0, end);
+        assert.throws(() => header([0, 0, 0, 1, 0x6d, 0x6f, 0x6f, 0x76]), /header/);
+        assert.throws(() => header([0, 0, 0, 4, 0x6d, 0x6f, 0x6f, 0x76]), /size/);
+        assert.throws(() => header([0, 0, 0, 12, 0x6d, 0x6f, 0x6f, 0x76, 0, 0, 0, 0], 8), /size/);
+        assert.throws(() => header([0, 0, 0, 1, 0x6d, 0x6f, 0x6f, 0x76, 0, 0x20, 0, 0, 0, 0, 0, 0]), /safe/);
+        const zeroSize = header([0, 0, 0, 0, 0x6d, 0x6f, 0x6f, 0x76, 0, 0, 0, 0]);
+        assert.strictEqual(zeroSize.totalBoxSize, 12);
+        const uuid = header([0, 0, 0, 24, 0x75, 0x75, 0x69, 0x64, ...new Array(16).fill(0x42)]);
+        assert.strictEqual(uuid.extendedType.length, 16);
+        assert.strictEqual(uuid.extendedType.get(0), 0x42);
+        assert.deepStrictEqual(Array.from(uuid.render().toByteArray()),
+            [0, 0, 0, 24, 0x75, 0x75, 0x69, 0x64, ...new Array(16).fill(0x42)]);
+    }
+
+    @test
+    public rejectsExcessiveBoxNesting() {
+        let nested = ByteVector.empty();
+        for (let i = 0; i < 130; i++) {
+            nested = ByteVector.concatenate(
+                ByteVector.fromUint(nested.length + 8),
+                ByteVector.fromString(i === 129 ? "moov" : "mdia", StringType.Latin1),
+                nested
+            );
+        }
+        const bytes = ByteVector.concatenate(
+            ByteVector.fromUint(8), ByteVector.fromString("ftyp", StringType.Latin1), nested
+        );
+        const file = new Mpeg4File(TestFile.getFileAbstraction(bytes), ReadStyle.None);
+        assert.isTrue(file.isPossiblyCorrupt);
+        assert.match(file.corruptionReasons.join(" "), /nesting/);
+    }
+
+    @test
+    public mutatedBoxHeadersStayWithinBounds() {
+        let seed = 0x12345678;
+        for (let i = 0; i < 512; i++) {
+            const bytes = new Uint8Array(i % 33);
+            for (let j = 0; j < bytes.length; j++) {
+                seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+                bytes[j] = seed >>> 24;
+            }
+            let header: Mpeg4BoxHeader;
+            try {
+                header = Mpeg4BoxHeader.fromFileAndPosition(TestFile.getFile(ByteVector.fromByteArray(bytes)), 0);
+            } catch (error) {
+                assert.instanceOf(error, Error);
+                continue;
+            }
+            assert.isAtLeast(header.totalBoxSize, header.headerSize);
+            assert.isAtMost(header.totalBoxSize, bytes.length);
+        }
     }
 }

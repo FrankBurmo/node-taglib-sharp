@@ -186,6 +186,16 @@ class Ebml_ParserTests {
     }
 
     @test
+    public read_rejectsTruncatedHeadersAndElementsOutsideParent() {
+        assert.throws(() => this.getTestParser([0x81]).read(), /EBML/);
+        assert.throws(() => this.getTestParser([0x81, 0x82, 0x01]).read(), /beyond/);
+        const file = TestFile.getFile([0x81, 0x82, 0x01, 0x02]);
+        assert.throws(() => new EbmlParser(file, 0, 3).read(), /beyond/);
+        const element = new EbmlElement(file, 0, 0x81, 0, {}, 128);
+        assert.throws(() => element.getParser(), /nesting/);
+    }
+
+    @test
     public readAllValues() {
         // Arrange
         const parser = this.getTestParser(Ebml_ParserTests.TEST_BYTES, 4);

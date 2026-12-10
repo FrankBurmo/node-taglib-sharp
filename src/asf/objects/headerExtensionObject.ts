@@ -27,6 +27,9 @@ export default class HeaderExtensionObject extends BaseObject {
     public static fromFile(file: File, position: number): HeaderExtensionObject {
         const instance = new HeaderExtensionObject();
         instance.initializeFromFile(file, position);
+        if (instance.originalSize < 46) {
+            throw new CorruptFileError("Header extension object is too small");
+        }
 
         if (!instance.guid.equals(Guids.ASF_HEADER_EXTENSION_OBJECT)) {
             throw new CorruptFileError("Object GUID does not match expected header extension object GUID");
@@ -40,8 +43,12 @@ export default class HeaderExtensionObject extends BaseObject {
 
         let sizeRemaining = ReadWriteUtils.readDWord(file);
         position += 0x170 / 8;
+        if (sizeRemaining > instance.originalSize - 46) {
+            throw new CorruptFileError("ASF header extension data exceeds its object");
+        }
 
         while (sizeRemaining > 0) {
+            BaseObject.validateChildSize(file, position, position + sizeRemaining);
             const obj = HeaderExtensionObject.readObject(file, position);
             position += obj.originalSize;
             sizeRemaining -= obj.originalSize;

@@ -66,6 +66,24 @@ corrupt are not saved; check `isPossiblyCorrupt` and `corruptionReasons` for dia
 Custom storage can implement `IFileAbstraction` with seekable `IStream` instances. `ReadStyle`
 also supports skipping property reads and lazy picture loading where supported.
 
+For local regular files, `File.saveSafely` edits a temporary copy before replacing the original:
+
+```typescript
+File.saveSafely("path/to/file.mp3", file => {
+    file.tag.title = "Example title";
+});
+```
+
+The callback must be synchronous and must not retain the supplied file. The original is not
+modified if copying, editing or saving fails before replacement, provided nothing else changes it.
+Use exclusive access: concurrent writers are not detected. Replacement uses a same-directory
+temporary copy and `rename`; atomicity and replacement support depend on the filesystem and OS.
+This is not a durability guarantee after a crash or power loss, and interrupted operations may
+leave temporary files. It requires space for a full copy plus any growth, directory and file
+permissions, and can fail if the target is open or locked. Symbolic links and custom file
+abstractions are not supported. Replacement creates a new file: ownership, ACLs, timestamps, hard
+links and other metadata may not be preserved. Continue to keep backups for valuable data.
+
 See the [API documentation](docs/README.md), especially [File](docs/classes/File.md) and
 [Tag](docs/classes/Tag.md).
 
@@ -82,7 +100,10 @@ npm run typecheck-tests
 npm test
 ```
 
-`npm test` runs the dependency-cycle tool tests, unit tests and integration tests.
+`npm test` runs the dependency-cycle tool tests, bounded deterministic input mutations, unit tests
+and integration tests. `npm run test-fuzz` runs the mutation tests separately. Each fixture is read
+in a child process with a 15-second timeout, a 128 MiB V8 heap limit and a 16 MiB limit on individual
+`Uint8Array` allocations. These test limits are not runtime limits and do not bound total process memory.
 `npm run test-unit-with-coverage` reports unit coverage; `npm run generate-docs` generates the
 API documentation. The cycle check uses dependency-cruiser and the SWC TypeScript parser across
 the source tree; use explicit `import type` and `export type` for type-only dependencies.
@@ -95,6 +116,8 @@ See the [technical upgrade plan](plan.md) for completed and proposed work and th
 * Matroska/WebM tagging is read-only.
 * File positions use JavaScript numbers, limiting safe positions to `Number.MAX_SAFE_INTEGER`
   (approximately 8 PiB).
+* MPEG-4 box and EBML element nesting is limited to 128 levels. There is no general memory or
+  execution-time limit for parsing; isolate untrusted files using appropriate process limits.
 
 ## License
 

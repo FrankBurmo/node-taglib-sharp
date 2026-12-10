@@ -1,3 +1,6 @@
+import * as fs from "fs";
+import * as path from "path";
+
 import {ByteVector} from "./byteVector";
 import {IFileAbstraction, LocalFileAbstraction} from "./fileAbstraction";
 import {IDisposable} from "./interfaces";
@@ -140,6 +143,70 @@ export abstract class File implements IDisposable {
         propertiesStyle: ReadStyle = ReadStyle.Average
     ): File {
         return File.createInternal(new LocalFileAbstraction(filePath), mimeType, propertiesStyle);
+    }
+
+    /**
+     * Edits a local file on a temporary copy and replaces the original after saving succeeds.
+     * The callback must be synchronous and must not retain the supplied file instance.
+     * This requires exclusive access and enough space for a complete copy. Replacement semantics
+     * depend on the filesystem; this does not guarantee crash durability or preserve all metadata.
+     * Symbolic links and custom file abstractions are not supported.
+     * @param filePath Path to an existing regular file.
+     * @param edit Synchronous callback that modifies the temporary file's tags.
+     * @param mimeType Optional MIME type override.
+     * @param propertiesStyle Optional property read style.
+     */
+    public static saveSafely(
+        filePath: string,
+        edit: (file: File) => void,
+        mimeType?: string,
+        propertiesStyle: ReadStyle = ReadStyle.Average
+    ): void {
+        Guards.truthy(filePath, "filePath");
+        Guards.truthy(edit, "edit");
+        if (typeof edit !== "function" || edit.constructor.name === "AsyncFunction") {
+            throw new Error("Safe saving requires a synchronous edit callback");
+        }
+        const target = path.resolve(filePath);
+        if (!fs.lstatSync(target).isFile()) {
+            throw new Error("Safe saving requires a regular file, not a symbolic link or directory");
+        }
+
+        const directory = fs.mkdtempSync(path.join(path.dirname(target), ".taglib-"));
+        const temporary = path.join(directory, path.basename(target));
+        let failure: unknown;
+        let failed = false;
+        try {
+            fs.copyFileSync(target, temporary, fs.constants.COPYFILE_EXCL);
+            const file = File.createFromPath(temporary, mimeType, propertiesStyle);
+            try {
+                const result: unknown = edit(file);
+                if (result && (typeof result === "object" || typeof result === "function") && "then" in result) {
+                    throw new Error("Safe saving requires a synchronous edit callback");
+                }
+                file.save();
+            } finally {
+                file.dispose();
+            }
+            fs.renameSync(temporary, target);
+        } catch (error) {
+            failure = error;
+            failed = true;
+        }
+        try {
+            if (fs.existsSync(temporary)) {
+                fs.unlinkSync(temporary);
+            }
+            fs.rmdirSync(directory);
+        } catch (cleanupError) {
+            if (failed) {
+                throw new AggregateError([failure, cleanupError], "Safe save and temporary file cleanup failed");
+            }
+            throw cleanupError;
+        }
+        if (failed) {
+            throw failure;
+        }
     }
 
     private static createInternal(abstraction: IFileAbstraction, mimeType: string, propertiesStyle: ReadStyle): File {
@@ -535,10 +602,14 @@ export abstract class File implements IDisposable {
 
         this.mode = FileAccessMode.Read;
 
-        const buffer = new Uint8Array(length);
+        const available = Math.max(0, this._fileStream.length - this._fileStream.position);
+        const buffer = new Uint8Array(Math.min(length, available));
         let count = 0;
         let read = 0;
-        let needed = length;
+        let needed = buffer.length;
+        if (needed === 0) {
+            return ByteVector.empty();
+        }
         do {
             count = this._fileStream.read(buffer, read, needed);
             if (!Number.isSafeInteger(count) || count < 0 || count > needed) {

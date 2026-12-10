@@ -1,6 +1,6 @@
 import EbmlParserOptions from "./ebmlParserOptions";
 import {ByteVector, StringType} from "../byteVector";
-import {UnsupportedFormatError} from "../errors";
+import {CorruptFileError, UnsupportedFormatError} from "../errors";
 import {File, FileAccessMode} from "../file";
 import {IDisposable, ILazy} from "../interfaces"
 import {Guards, NumberUtils} from "../utils";
@@ -9,6 +9,7 @@ export default class EbmlParser implements IDisposable {
 
     private readonly _file: File;
     private readonly _maxOffset: number;
+    private readonly _depth: number;
 
     // private _childParser: EbmlParser;
     private _currentElement: EbmlElement;
@@ -36,15 +37,21 @@ export default class EbmlParser implements IDisposable {
      * @param offset Position in the file to begin parsing
      * @param maxOffset Maximum position in the file to read up to
      * @param options Optional options for reading the EBML file
+     * @param depth Current nesting depth.
      */
-    public constructor(file: File, offset: number, maxOffset: number, options?: EbmlParserOptions) {
+    public constructor(file: File, offset: number, maxOffset: number, options?: EbmlParserOptions, depth: number = 0) {
         Guards.truthy(file, "file");
         Guards.safeUint(offset, "offset");
         Guards.safeUint(maxOffset, "maxOffset");
+        Guards.safeUint(depth, "depth");
+        if (depth > 128) {
+            throw new UnsupportedFormatError("EBML element nesting exceeds 128 levels");
+        }
 
         this._file = file;
         this._offset = offset;
         this._maxOffset = maxOffset;
+        this._depth = depth;
 
         this.setOptions(options?.maxIdLength ?? 4, options?.maxSizeLength ?? 8);
     }
@@ -102,7 +109,7 @@ export default class EbmlParser implements IDisposable {
         //     throw new Error("Cannot advance parser when child parser exists. Dispose existing one first.");
         // }
 
-        if (this._offset >= (this._maxOffset - 1)) {
+        if (this._offset >= this._maxOffset) {
             // We've reached the end of the element
             return false;
         }
@@ -120,8 +127,13 @@ export default class EbmlParser implements IDisposable {
         // Update the state of the reader within the file
         this._headerSize = idReadResult.bytes + dataSizeReadResult.bytes;
         this._dataOffset = this._offset + this._headerSize;
+        if (this._dataOffset > this._maxOffset || this._dataSize > this._maxOffset - this._dataOffset) {
+            throw new CorruptFileError("EBML element extends beyond its parent.");
+        }
         this._offset = this._dataOffset + this._dataSize;
-        this._currentElement = new EbmlElement(this._file, this._dataOffset, this._id, this._dataSize, this._options)
+        this._currentElement = new EbmlElement(
+            this._file, this._dataOffset, this._id, this._dataSize, this._options, this._depth
+        );
 
         return true;
     }
@@ -289,12 +301,16 @@ export default class EbmlParser implements IDisposable {
         //    001x xxxx  xxxx xxxx  xxxx xxxx            - Value stored in 21 bits
         //    0001 xxxx  xxxx xxxx  xxxx xxxx  xxxx xxxx - Value stored in 28 bits
 
-        const bytes = this._file.readBlock(maxBytes);
+        const remaining = this._maxOffset - this._file.position;
+        const bytes = this._file.readBlock(Math.min(maxBytes, Math.max(0, remaining)));
+        if (bytes.length === 0) {
+            throw new CorruptFileError("Invalid EBML format: missing element header.");
+        }
 
         // Determine how many bytes are needed to store the value
         let mask = 0x80;
         let additionalBytes = 0
-        while (additionalBytes <= maxBytes) {
+        while (additionalBytes < maxBytes) {
             if (NumberUtils.hasFlag(bytes.get(0), mask)) {
                 break;
             }
@@ -303,7 +319,7 @@ export default class EbmlParser implements IDisposable {
             mask = NumberUtils.uintRShift(mask, 1);
         }
 
-        if (additionalBytes > maxBytes) {
+        if (additionalBytes >= maxBytes) {
             throw new Error("Invalid EBML format read: Missing length descriptor")
         }
         if (bytes.length < additionalBytes + 1) {
@@ -325,6 +341,7 @@ export class EbmlElement implements ILazy {
     private readonly _file: File;
     private readonly _id: number;
     private readonly _options: EbmlParserOptions;
+    private readonly _depth: number;
     private _data: ByteVector;
 
     /**
@@ -337,7 +354,14 @@ export class EbmlElement implements ILazy {
      * @param parserOptions Options from the parser that read the element
      * @internal
      */
-    public constructor(file: File, dataOffset: number, id: number, dataSize: number, parserOptions: EbmlParserOptions) {
+    public constructor(
+        file: File,
+        dataOffset: number,
+        id: number,
+        dataSize: number,
+        parserOptions: EbmlParserOptions,
+        depth: number = 0
+    ) {
         Guards.truthy(file, "file");
         Guards.safeUint(dataOffset, "offset");
         Guards.safeUint(dataSize, "size")
@@ -347,6 +371,7 @@ export class EbmlElement implements ILazy {
         this._dataSize = dataSize;
         this._id = id;
         this._options = parserOptions;
+        this._depth = depth;
     }
 
     /**
@@ -401,7 +426,9 @@ export class EbmlElement implements ILazy {
      * Creates a parser for reading the elements contained inside the current instance.
      */
     public getParser(): EbmlParser {
-        return new EbmlParser(this._file, this._dataOffset, this._dataOffset + this._dataSize, this._options);
+        return new EbmlParser(
+            this._file, this._dataOffset, this._dataOffset + this._dataSize, this._options, this._depth + 1
+        );
     }
 
     /**

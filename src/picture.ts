@@ -1,5 +1,6 @@
 import * as path from "path";
 import {ByteVector} from "./byteVector";
+import {CorruptFileError} from "./errors";
 import {IFileAbstraction, LocalFileAbstraction} from "./fileAbstraction";
 import {ILazy} from "./interfaces";
 import {FileUtils, Guards} from "./utils";
@@ -487,15 +488,15 @@ export class PictureLazy implements IPicture, ILazy {
     /**
      * Constructs a new instance from a file abstraction. The content will be lazily loaded.
      * @param file File abstraction containing the file to read
-     * @param offset Index into the file where the picture is located, must be a 32-bit integer
+     * @param offset Index into the file where the picture is located, must be a nonnegative safe integer
      * @param size Optionally, size of the picture in bytes. If omitted, all bytes of file will be
-     *     read when lazily loaded. Must be a 32-bit integer or `undefined`
+     *     read when lazily loaded. Must be a nonnegative safe integer or `undefined`
      */
     public static fromFile(file: IFileAbstraction, offset: number, size?: number): PictureLazy {
         Guards.truthy(file, "file");
-        Guards.safeInt(offset, "offset");
+        Guards.safeUint(offset, "offset");
         if (size !== undefined) {
-            Guards.safeUint(offset, "size");
+            Guards.safeUint(size, "size");
         }
 
         const picture = new PictureLazy();
@@ -595,6 +596,9 @@ export class PictureLazy implements IPicture, ILazy {
                 // Picture length was defined, read those bytes as the data
                 stream = this._file.readStream;
                 stream.seek(this._streamOffset, SeekOrigin.Begin);
+                if (this._streamOffset > stream.length || this._streamSize > stream.length - this._streamOffset) {
+                    throw new CorruptFileError("Picture data extends beyond the end of the stream");
+                }
 
                 let count = 0;
                 let read = 0;
@@ -603,9 +607,12 @@ export class PictureLazy implements IPicture, ILazy {
 
                 do {
                     count = stream.read(buffer, read, needed);
+                    if (!Number.isSafeInteger(count) || count <= 0 || count > needed) {
+                        throw new Error("Unable to read the complete picture data");
+                    }
                     read += count;
                     needed -= count;
-                } while (needed > 0 && count !== 0);
+                } while (needed > 0);
 
                 this._data = ByteVector.fromByteArray(buffer, read).toByteVector();
             } else {
@@ -619,8 +626,8 @@ export class PictureLazy implements IPicture, ILazy {
             if (stream && this._file) {
                 this._file.closeStream(stream);
             }
-            this._file = undefined;
         }
+        this._file = undefined;
 
         // Retrieve remaining properties from data (if required)
         if (!this._mimeType) {

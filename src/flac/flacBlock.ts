@@ -81,8 +81,15 @@ export class FlacBlock implements ILazy {
         block._file = file;
         block._blockStart = position;
 
-        const headerBytes = file.readBlock(4).toUint();
+        const header = file.readBlock(4);
+        if (header.length !== 4) {
+            throw new Error("Truncated FLAC block header.");
+        }
+        const headerBytes = header.toUint();
         block._dataSize = NumberUtils.uintAnd(headerBytes, 0x00ffffff);
+        if (block._dataSize > file.length - position - 4) {
+            throw new Error("FLAC block extends beyond the end of the file.");
+        }
         block._isLastBlock = !!NumberUtils.uintAnd(headerBytes, 0x80000000);
         block._type = NumberUtils.uintAnd(headerBytes, 0x7f000000) >>> 24;
 

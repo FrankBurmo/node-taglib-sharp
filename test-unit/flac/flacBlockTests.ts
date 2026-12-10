@@ -60,7 +60,7 @@ import {Testers} from "../utilities/testers";
         // Arrange
         const fileBytes = ByteVector.concatenate(
             ByteVector.fromSize(10),
-            ByteVector.fromUint(0x86123456),
+            ByteVector.fromUint(0x8600000a),
             ByteVector.fromSize(10)
         );
         const file = TestFile.getFile(fileBytes);
@@ -72,9 +72,9 @@ import {Testers} from "../utilities/testers";
         assert.isOk(block);
         assert.isFalse(block.isLoaded);
         assert.strictEqual(block.blockStart, 10);
-        assert.strictEqual(block.dataSize, 0x123456);
+        assert.strictEqual(block.dataSize, 10);
         assert.isTrue(block.isLastBlock);
-        assert.strictEqual(block.totalSize, 0x123456 + FlacBlock.HEADER_SIZE);
+        assert.strictEqual(block.totalSize, 10 + FlacBlock.HEADER_SIZE);
         assert.strictEqual(block.type, FlacBlockType.Picture);
     }
 
@@ -83,7 +83,7 @@ import {Testers} from "../utilities/testers";
         // Arrange
         const fileBytes = ByteVector.concatenate(
             ByteVector.fromSize(10),
-            ByteVector.fromUint(0x06123456),
+            ByteVector.fromUint(0x0600000a),
             ByteVector.fromSize(10)
         );
         const file = TestFile.getFile(fileBytes);
@@ -95,9 +95,9 @@ import {Testers} from "../utilities/testers";
         assert.isOk(block);
         assert.isFalse(block.isLoaded);
         assert.strictEqual(block.blockStart, 10);
-        assert.strictEqual(block.dataSize, 0x123456);
+        assert.strictEqual(block.dataSize, 10);
         assert.isFalse(block.isLastBlock);
-        assert.strictEqual(block.totalSize, 0x123456 + FlacBlock.HEADER_SIZE);
+        assert.strictEqual(block.totalSize, 10 + FlacBlock.HEADER_SIZE);
         assert.strictEqual(block.type, FlacBlockType.Picture);
     }
 
@@ -117,6 +117,12 @@ import {Testers} from "../utilities/testers";
         // Assert
         assert.isTrue(block.isLoaded);
         Testers.bvEqual(data, fileBytes.subarray(4));
+    }
+
+    @test
+    public fromFile_rejectsTruncatedBlocks() {
+        assert.throws(() => FlacBlock.fromFile(TestFile.getFile([0x80, 0x00, 0x00]), 0), /header/);
+        assert.throws(() => FlacBlock.fromFile(TestFile.getFile([0x80, 0x00, 0x00, 0x02, 0x01]), 0), /beyond/);
     }
 
     @test

@@ -1,5 +1,6 @@
 import IRiffChunk from "./iRiffChunk";
 import {ByteVector, StringType} from "../byteVector";
+import {CorruptFileError} from "../errors";
 import {File, FileAccessMode} from "../file";
 import {ILazy} from "../interfaces";
 import {Guards} from "../utils";
@@ -176,33 +177,50 @@ export default class RiffList implements IRiffChunk, ILazy {
         this._file.mode = FileAccessMode.Read;
         try {
             let fileOffset = this._chunkStart + 12;
-            while (fileOffset + 8 <= this._chunkStart + this.originalTotalSize) {
+            const end = this._chunkStart + 8 + this._originalDataSize;
+            const lists = new Map<string, RiffList[]>();
+            const values = new Map<string, ByteVector[]>();
+            if (end > this._file.length) {
+                throw new CorruptFileError("RIFF list extends beyond the file");
+            }
+            while (fileOffset + 8 <= end) {
                 // Read the value
                 this._file.seek(fileOffset);
                 const headerBlock = this._file.readBlock(8);
                 const id = headerBlock.subarray(0, 4).toString(StringType.UTF8);
                 const length = headerBlock.subarray(4, 4).toUint(false);
+                if (length + (length % 2) > end - fileOffset - 8) {
+                    throw new CorruptFileError("RIFF list entry extends beyond its parent");
+                }
 
                 if (id === RiffList.IDENTIFIER_FOURCC) {
+                    if (length < 4) {
+                        throw new CorruptFileError("Truncated nested RIFF list");
+                    }
                     // The element is a list, create a nested riff list from it
                     const nestedList = RiffList.fromFile(this._file, fileOffset);
-                    if (this._lists.get(nestedList.type) === undefined) {
-                        this._lists.set(nestedList.type, []);
+                    if (lists.get(nestedList.type) === undefined) {
+                        lists.set(nestedList.type, []);
                     }
-                    this._lists.get(nestedList.type).push(nestedList);
+                    lists.get(nestedList.type).push(nestedList);
                 } else {
                     // The element is just a key-value pair, store it
-                    if (this._values.get(id) === undefined) {
-                        this._values.set(id, []);
+                    if (values.get(id) === undefined) {
+                        values.set(id, []);
                     }
                     const valueBlock = this._file.readBlock(length);
-                    this._values.get(id).push(valueBlock);
+                    values.get(id).push(valueBlock);
                 }
 
                 // Increment offset, including padding if necessary
                 fileOffset += 8 + length + (length % 2 === 1 ? 1 : 0);
             }
+            if (fileOffset < end) {
+                throw new CorruptFileError("Truncated RIFF list entry header");
+            }
 
+            this._lists = lists;
+            this._values = values;
             this._isLoaded = true;
         } finally {
             this._file.mode = lastMode;

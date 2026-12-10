@@ -21,13 +21,19 @@ må vurderes før gjennomføring.
 
 ## Viktig
 
-- [ ] **Tryggere lagring:** undersøk et eksplisitt alternativ med midlertidig fil og
-  erstatning der filsystemet støtter det. Definer begrensninger for diskplass,
-  rettigheter, avbrudd og egendefinerte filabstraksjoner. Test feilinjeksjon og at
-  originalen bevares når garantien gjelder.
-- [ ] **Robusthet for binære input:** gjennomgå størrelser, offset, nesting og
-  allokeringer. Utvid testene med avkortede filer, ekstreme verdier og fuzzing.
-  Definer ressursgrenser og forventede feil uten å avvise gyldige filer vilkårlig.
+- [x] **Tryggere lagring:** `File.saveSafely` redigerer en lokal, midlertidig kopi
+  og erstatter originalen etter vellykket lagring. Feilinjeksjon dekker kopiering,
+  redigering, skriving og erstatning. README beskriver forutsetninger og begrensninger,
+  inkludert samtidighet, metadata, diskplass, avbrudd og egendefinerte abstraksjoner.
+- [x] **Robusthet for binære input:** sentral lesing og lat bildelesing validerer
+  tilgjengelige byte før allokering. EBML, FLAC, MPEG-4, ASF, Xiph og RIFF har
+  ytterligere kontroller av størrelser, tellere og foreldregrenser. EBML og MPEG-4
+  begrenser nesting til 128 nivåer for å beskytte kallstakken. Regresjonstester dekker
+  avkorting, ekstreme verdier og nesting. Deterministiske mutasjonstester kjøres for
+  15 medieeksempler i tidsbegrensede prosesser. Ingen generell minne- eller kjøretidsgrense
+  er lagt på biblioteket, siden den kunne avvise store, gyldige filer; README anbefaler
+  prosessisolering for ikke-betrodde filer. Mutasjonstesten er begrenset, ikke en
+  garanti mot alle korrupte input.
 - [ ] **Strengere TypeScript:** innfør strengere nullkontroll trinnvis, først for
   sentral I/O og parsere. Planlegg endringer i offentlige typer etter semantisk
   versjonering, og behold eksisterende atferd der dette er mulig.
@@ -52,6 +58,7 @@ må vurderes før gjennomføring.
 
 ## Anbefalt rekkefølge
 
-De kritiske tiltakene er gjennomført i denne endringen. Prioriter deretter tryggere
-lagring, parserrobusthet og CI/pakketest; ta strengere typer og releaseprosessen
-trinnvis. Gjør ytelses- og API-endringer etter målinger og kompatibilitetsvurdering.
+De kritiske tiltakene, tryggere lagring og de planlagte robusthetstiltakene er gjennomført.
+Prioriter CI/pakketest; ta strengere typer og releaseprosessen trinnvis. Utvid
+mutasjonstesting og parsergjennomgang løpende. Gjør ytelses- og API-endringer etter
+målinger og kompatibilitetsvurdering.

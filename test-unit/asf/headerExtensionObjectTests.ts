@@ -81,6 +81,16 @@ import {Testers} from "../utilities/testers";
     }
 
     @test
+    public fromFile_rejectsZeroSizedChild() {
+        const data = ByteVector.concatenate(
+            Guids.ASF_HEADER_EXTENSION_OBJECT.toBytes(), ByteVector.fromUlong(70, false),
+            Guids.ASF_RESERVED.toBytes(), ByteVector.fromUshort(6, false), ByteVector.fromUint(24, false),
+            new UuidWrapper().toBytes(), ByteVector.fromUlong(0, false)
+        );
+        assert.throws(() => HeaderExtensionObject.fromFile(TestFile.getFile(data), 0), /invalid size/);
+    }
+
+    @test
     public children_isReadonly() {
         // Arrange
         const data = Asf_HeaderExtensionObjectTests.getObjectBytes([]);

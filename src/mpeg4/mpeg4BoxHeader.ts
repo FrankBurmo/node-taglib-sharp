@@ -46,54 +46,61 @@ export default class Mpeg4BoxHeader {
      * specified seek position in a specified file.
      * @param file A {@link File} object to read the new instance from.
      * @param position A value specifying the seek position in File at which to start reading.
+     * @param end Exclusive parent boundary; defaults to the end of the file.
      */
-    public static fromFileAndPosition(file: File, position: number): Mpeg4BoxHeader {
+    public static fromFileAndPosition(file: File, position: number, end?: number): Mpeg4BoxHeader {
         Guards.truthy(file, "file");
+        end = end === undefined ? file.length : end;
+        Guards.safeUint(position, "position");
+        Guards.safeUint(end, "end");
+        if (end > file.length || position > end) {
+            throw new Error("Invalid box boundary.");
+        }
 
         const header = new Mpeg4BoxHeader();
         header._fromDisk = true;
         header._position = position;
         file.seek(position);
 
-        const data = file.readBlock(32);
-        let offset = 0;
+        const data = file.readBlock(Math.min(32, end - position));
 
-        if (data.length < 8 + offset) {
+        if (data.length < 8) {
             throw new Error("Not enough data in box header.");
         }
 
         header._headerSize = 8;
-        header._boxSize = data.subarray(offset, 4).toUint();
-        header._boxType = data.subarray(offset + 4, 4);
+        header._boxSize = data.subarray(0, 4).toUint();
+        header._boxType = data.subarray(4, 4);
+        let offset = 8;
 
         // If the size is 1, that just tells us we have a massive ULONG size waiting for us in the next 8 bytes.
         if (header._boxSize === 1) {
-            if (data.length < 8 + offset) {
+            if (data.length < offset + 8) {
                 throw new Error("Not enough data in box header.");
             }
 
             header._headerSize += 8;
+            const size = data.subarray(offset, 8).toUlong();
+            if (size > BigInt(Number.MAX_SAFE_INTEGER)) {
+                throw new Error("Box size exceeds the maximum safe integer.");
+            }
+            header._boxSize = Number(size);
             offset += 8;
-            header._boxSize = Number(data.subarray(offset, 8).toUlong());
+        } else if (header._boxSize === 0) {
+            header._boxSize = end - position;
         }
 
         // UUID has a special header with 16 extra bytes.
         if (ByteVector.equals(header.boxType, Mpeg4BoxType.UUID)) {
-            if (data.length < 16 + offset) {
+            if (data.length < offset + 16) {
                 throw new Error("Not enough data in box header.");
             }
 
             header._headerSize += 16;
             header._extendedType = data.subarray(offset, 16);
-        } else {
-            header._extendedType = undefined;
-
-            if (header._boxSize > file.length - position) {
-                throw new Error(
-                    `Box header specified a size of ${header._boxSize} bytes ` +
-                    `but only ${file.length - position} bytes left in the file`
-                );
-            }
+        }
+        if (header._boxSize < header._headerSize || header._boxSize > end - position) {
+            throw new Error(`Invalid box size ${header._boxSize} for the available ${end - position} bytes.`);
         }
 
         return header;
@@ -222,9 +229,7 @@ export default class Mpeg4BoxHeader {
         const extendedSize = (this._headerSize === 16 || this._headerSize === 32)
             ? ByteVector.fromUlong(this._boxSize)
             : undefined;
-        const extendedType = this.headerSize > 24
-            ? this._extendedType
-            : undefined;
+        const extendedType = this._extendedType;
 
         // Put it all together
         return ByteVector.concatenate(

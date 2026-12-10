@@ -40,7 +40,7 @@ export default class HeaderObject extends BaseObject {
         if (!instance.guid.equals(Guids.ASF_HEADER_OBJECT)) {
             throw new CorruptFileError("Object GUID does not match expected header object GUID");
         }
-        if (instance.originalSize < 26) {
+        if (instance.originalSize < 30) {
             throw new CorruptFileError("Header object is too small");
         }
 
@@ -50,7 +50,10 @@ export default class HeaderObject extends BaseObject {
             throw new CorruptFileError("Header object is missing reserved bytes");
         }
 
-        instance._children.push(... HeaderObject.readObjects(file, childCount, file.position));
+        const children = HeaderObject.readObjects(file, childCount, file.position, position + instance.originalSize);
+        for (const child of children) {
+            instance._children.push(child);
+        }
 
         return instance;
     }
@@ -222,11 +225,15 @@ export default class HeaderObject extends BaseObject {
      * @param position Position within the file at which to start reading objects
      * @returns BaseObject[] Array of objects read from the file
      */
-    private static readObjects(file: File, count: number, position: number): BaseObject[] {
+    private static readObjects(file: File, count: number, position: number, end: number): BaseObject[] {
         Guards.uint(count, "count");
+        if (count > Math.floor((end - position) / 24)) {
+            throw new CorruptFileError("ASF child count exceeds header size");
+        }
 
         const objects = [];
         for (let i = 0; i < count; i++) {
+            BaseObject.validateChildSize(file, position, end);
             const obj = HeaderObject.readObject(file, position);
             position += obj.originalSize;
             objects.push(obj);

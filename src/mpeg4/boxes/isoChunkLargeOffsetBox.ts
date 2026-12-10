@@ -1,6 +1,7 @@
 import FullBox from "./fullBox";
 import Mpeg4BoxHeader from "../mpeg4BoxHeader";
 import {ByteVector} from "../../byteVector";
+import {CorruptFileError, UnsupportedFormatError} from "../../errors";
 import {File} from "../../file";
 import {Guards} from "../../utils";
 
@@ -31,10 +32,21 @@ export default class IsoChunkLargeOffsetBox extends FullBox {
         instance.initializeFromHeaderFileAndHandler(header, file, handlerType);
 
         const boxData = file.readBlock(instance.dataSize);
-        instance._offsetTable = new Array(boxData.subarray(0, 4).toUint());
+        if (boxData.length < 4) {
+            throw new CorruptFileError("Truncated MPEG-4 large chunk offset count");
+        }
+        const count = boxData.subarray(0, 4).toUint();
+        if (count > Math.floor((boxData.length - 4) / 8)) {
+            throw new CorruptFileError("MPEG-4 large chunk offset count exceeds box data");
+        }
+        instance._offsetTable = new Array(count);
 
         for (let i = 0; i < instance._offsetTable.length; i++) {
-            instance._offsetTable[i] = Number(boxData.subarray(4 + i * 8, 8).toUlong());
+            const offset = boxData.subarray(4 + i * 8, 8).toUlong();
+            if (offset > BigInt(Number.MAX_SAFE_INTEGER)) {
+                throw new UnsupportedFormatError("MPEG-4 chunk offset exceeds the maximum safe integer");
+            }
+            instance._offsetTable[i] = Number(offset);
         }
 
         return instance;

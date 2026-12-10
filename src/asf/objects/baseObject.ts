@@ -2,7 +2,7 @@ import ReadWriteUtils from "../readWriteUtils";
 import UuidWrapper from "../../uuidWrapper";
 import {ByteVector} from "../../byteVector";
 import {ObjectType} from "../constants";
-import {UnsupportedFormatError} from "../../errors";
+import {CorruptFileError, UnsupportedFormatError} from "../../errors";
 import {File} from "../../file";
 import {Guards} from "../../utils";
 
@@ -27,7 +27,7 @@ export default abstract class BaseObject {
      */
     protected initializeFromFile(file: File, position: number): void {
         Guards.truthy(file, "file");
-        Guards.uint(position, "position");
+        Guards.safeUint(position, "position");
         Guards.lessThanInclusive(position, file.length - 24, "position");
 
         file.seek(position);
@@ -38,6 +38,21 @@ export default abstract class BaseObject {
             throw new UnsupportedFormatError("Object is too large to be handled with this version of library.");
         }
         this._originalSize = Number(bigOriginalSize);
+        if (this._originalSize < 24 || this._originalSize > file.length - position) {
+            throw new CorruptFileError("ASF object size exceeds its available data or is smaller than its header");
+        }
+    }
+
+    /** @internal */
+    public static validateChildSize(file: File, position: number, end: number): void {
+        if (position > end || end - position < 24) {
+            throw new CorruptFileError("Truncated ASF child object header");
+        }
+        file.seek(position + 16);
+        const size = ReadWriteUtils.readQWord(file);
+        if (size < 24n || size > BigInt(end - position)) {
+            throw new CorruptFileError("ASF child object extends beyond its parent or has an invalid size");
+        }
     }
 
     /**

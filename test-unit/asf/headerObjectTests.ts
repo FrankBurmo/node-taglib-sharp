@@ -85,6 +85,22 @@ import {Testers} from "../utilities/testers";
     }
 
     @test
+    public fromFile_rejectsInvalidChildCountsAndSizes() {
+        const header = (size: number, count: number) => ByteVector.concatenate(
+            Guids.ASF_HEADER_OBJECT.toBytes(), ByteVector.fromUlong(size, false),
+            ByteVector.fromUint(count, false), 0x01, 0x02
+        );
+        const oversizedCount = ByteVector.concatenate(header(30, 0xffffffff), ByteVector.fromSize(24));
+        assert.throws(() => HeaderObject.fromFile(TestFile.getFile(oversizedCount), 0), /count/);
+        const child = ByteVector.concatenate(new UuidWrapper().toBytes(), ByteVector.fromUlong(0, false));
+        const invalidChild = ByteVector.concatenate(header(54, 1), child);
+        assert.throws(() => HeaderObject.fromFile(TestFile.getFile(invalidChild), 0), /invalid size/);
+        const outsideParent = ByteVector.concatenate(header(54, 1), new UuidWrapper().toBytes(),
+            ByteVector.fromUlong(25, false), 0);
+        assert.throws(() => HeaderObject.fromFile(TestFile.getFile(outsideParent), 0), /beyond its parent/);
+    }
+
+    @test
     public extension_hasExtension() {
         // Arrange
         const headerExtensionBytes = ByteVector.concatenate(

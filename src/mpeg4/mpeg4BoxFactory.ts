@@ -18,6 +18,7 @@ import Mpeg4Box from "./boxes/mpeg4Box";
 import Mpeg4BoxHeader from "./mpeg4BoxHeader";
 import Mpeg4BoxType from "./mpeg4BoxType";
 import Mpeg4HandlerType from "./mpeg4HandlerType";
+import Mpeg4Utils from "./mpeg4Utils";
 import TextBox from "./boxes/textBox";
 import UnknownBox from "./boxes/unknownBox";
 import UrlBox from "./boxes/urlBox";
@@ -36,6 +37,7 @@ export default class Mpeg4BoxFactory {
      * @param header A {@link Mpeg4BoxHeader} object containing the header of the box to create.
      * @param handlerType Type of the handler box containing the handler that applies to the new box.
      * @param parentHeader Header of the parent of this box. Optional.
+     * @param depth Current nesting depth.
      * @returns Mpeg4Box {@link Mpeg4Box} box created from the position in the file
      */
     public static createBox(
@@ -43,7 +45,9 @@ export default class Mpeg4BoxFactory {
         header: Mpeg4BoxHeader,
         handlerType?: ByteVector,
         parentHeader?: Mpeg4BoxHeader,
+        depth: number = 0,
     ): Mpeg4Box {
+        Mpeg4Utils.checkDepth(depth);
         // Standard items...
         const type = header.boxType;
 
@@ -53,13 +57,13 @@ export default class Mpeg4BoxFactory {
         else if (ByteVector.equals(type, Mpeg4BoxType.STBL))
         {
             const box = IsoSampleTableBox.fromHeader(header, handlerType);
-            this.loadChildren(file, box);
+            this.loadChildren(file, box, depth);
             return box;
         }
         else if (ByteVector.equals(type, Mpeg4BoxType.STSD))
         {
             const box = IsoSampleDescriptionBox.fromFile(file, header, handlerType);
-            this.loadSampleDescriptors(file, box);
+            this.loadSampleDescriptors(file, box, depth);
             return box;
         }
         else if (ByteVector.equals(type, Mpeg4BoxType.STCO))
@@ -77,19 +81,19 @@ export default class Mpeg4BoxFactory {
         else if (ByteVector.equals(type, Mpeg4BoxType.UDTA))
         {
             const box = IsoUserDataBox.fromHeader(header, handlerType);
-            this.loadChildren(file, box);
+            this.loadChildren(file, box, depth);
             return box;
         }
         else if (ByteVector.equals(type, Mpeg4BoxType.META))
         {
             const box = IsoMetaBox.fromFile(file, header, handlerType);
-            this.loadChildren(file, box);
+            this.loadChildren(file, box, depth);
             return box;
         }
         else if (ByteVector.equals(type, Mpeg4BoxType.ILST))
         {
             const box = AppleItemListBox.fromHeader(header, handlerType);
-            this.loadChildren(file, box);
+            this.loadChildren(file, box, depth);
             return box;
         }
         else if (ByteVector.equals(type, Mpeg4BoxType.DATA))
@@ -113,7 +117,7 @@ export default class Mpeg4BoxFactory {
         // AnnotationBox (Apple tag item).
         if (ByteVector.equals(parentHeader.boxType, Mpeg4BoxType.ILST)) {
             const box = AppleAnnotationBox.fromHeader(header, handlerType);
-            this.loadChildren(file, box);
+            this.loadChildren(file, box, depth);
             return box;
         }
 
@@ -121,17 +125,18 @@ export default class Mpeg4BoxFactory {
         return UnknownBox.fromFile(header, file, handlerType);
     }
 
-    private static loadSampleDescriptors(file: File, box: IsoSampleDescriptionBox): void {
+    private static loadSampleDescriptors(file: File, box: IsoSampleDescriptionBox, depth: number): void {
         let position = box.dataPosition
+        const end = position + box.dataSize;
         for (let i = 0; i < box.entryCount; i++) {
-            const header = Mpeg4BoxHeader.fromFileAndPosition(file, position);
+            const header = Mpeg4BoxHeader.fromFileAndPosition(file, position, end);
             let child: Mpeg4Box;
 
             // I know this isn't the right formatting, but it is damn near unreadable without some spacing
             if (ByteVector.equals(box.handlerType, Mpeg4HandlerType.SOUN))
             {
                 child = IsoAudioSampleEntry.fromFile(file, header, box.handlerType);
-                this.loadChildren(file, child);
+                this.loadChildren(file, child, depth + 1);
             }
             else if (ByteVector.equals(box.handlerType, Mpeg4HandlerType.VIDE))
             {
@@ -163,13 +168,14 @@ export default class Mpeg4BoxFactory {
         }
     }
 
-    private static loadChildren(file: File, box: Mpeg4Box): void {
+    private static loadChildren(file: File, box: Mpeg4Box, depth: number): void {
+        Mpeg4Utils.checkDepth(depth);
         let position = box.dataPosition;
         const end = position + box.dataSize;
 
         while (position < end) {
-            const header = Mpeg4BoxHeader.fromFileAndPosition(file, position);
-            const child = this.createBox(file, header, box.handlerType, box.header);
+            const header = Mpeg4BoxHeader.fromFileAndPosition(file, position, end);
+            const child = this.createBox(file, header, box.handlerType, box.header, depth + 1);
 
             if (child.size === 0) {
                 break;
