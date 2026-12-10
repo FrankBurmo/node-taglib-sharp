@@ -532,7 +532,6 @@ import {Testers} from "../utilities/testers";
 
     private static getTagCreates(
         tagType: TagTypes,
-        // eslint-disable-next-line @typescript-eslint/ban-types
         instanceOf: Function,
         locationGetter: () => boolean,
         locationSetter: (v: boolean) => void,

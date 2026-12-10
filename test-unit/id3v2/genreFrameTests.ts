@@ -121,7 +121,6 @@ class Id3v2_GenreFrameTests extends FrameConstructorTests {
         this.testFrameParse(version, input, output);
     }
 
-    /* eslint-disable max-len */
     @params([Id3v2Version.V22, "(32)(33)",           ["Classical", "Instrumental"]],           "v2")
     @params([Id3v2Version.V23, "(32)(33)",           ["Classical", "Instrumental"]],           "v2")
     @params([Id3v2Version.V22, "(32)foo(33)",        ["Classical foo", "Instrumental"]],       "1stRefinement_v2")
@@ -142,7 +141,6 @@ class Id3v2_GenreFrameTests extends FrameConstructorTests {
     @params([Id3v2Version.V23, "(32)f((oo(33)b((ar", ["Classical f(oo", "Instrumental b(ar"]], "BothRefinement_Escaped_v3")
     @params([Id3v2Version.V22, "(32)f(oo(33)b(ar",   ["Classical f(oo(33)b(ar"]],              "BothRefinement_Unescaped_v2")
     @params([Id3v2Version.V23, "(32)f(oo(33)b(ar",   ["Classical f(oo(33)b(ar"]],              "BothRefinement_Unescaped_v3")
-    /* eslint-enable max-len */
     public parse_v23_singleTerm_multipleStandardNumber([version, input, output]: [Id3v2Version, string, string[]]) {
         this.testFrameParse(version, input, output);
     }
@@ -264,7 +262,6 @@ class Id3v2_GenreFrameTests extends FrameConstructorTests {
         this.testFrameRender(version, input, output);
     }
 
-    /* eslint-disable max-len */
     @params([Id3v2Version.V22, ["Classical"],                         "(32)"],                           "single_v2")
     @params([Id3v2Version.V23, ["Classical"],                         "(32)"],                           "single_v3")
     @params([Id3v2Version.V22, ["Cover"],                             "(CR)"],                           "singleCover_v2")
@@ -275,7 +272,6 @@ class Id3v2_GenreFrameTests extends FrameConstructorTests {
     @params([Id3v2Version.V23, ["Classical", "Instrumental"],         "(32)(33)"],                       "multiple_v3")
     @params([Id3v2Version.V22, ["Classical foo", "Instrumental bar"], "Classical foo;Instrumental bar"], "multipleWithRefinement_v2")
     @params([Id3v2Version.V23, ["Classical foo", "Instrumental bar"], "Classical foo;Instrumental bar"], "multipleWithRefinement_v3")
-    /* eslint-enable */
     public render_v23_numericString_useNumericGenresEnabled(
         [version, input, output]: [Id3v2Version, string[], string]
     ) {
@@ -283,7 +279,6 @@ class Id3v2_GenreFrameTests extends FrameConstructorTests {
         this.testFrameRender_v23WithSettings(version, settings, input, output);
     }
 
-    /* eslint-disable max-len */
     @params([Id3v2Version.V22, ["Classical"],                         "Classical"],                      "single_v2")
     @params([Id3v2Version.V23, ["Classical"],                         "Classical"],                      "single_v3")
     @params([Id3v2Version.V22, ["Cover"],                             "Cover"],                          "singleCover_v2")
@@ -294,7 +289,6 @@ class Id3v2_GenreFrameTests extends FrameConstructorTests {
     @params([Id3v2Version.V23, ["Classical", "Instrumental"],         "Classical;Instrumental"],         "multiple_v3")
     @params([Id3v2Version.V22, ["Classical foo", "Instrumental bar"], "Classical foo;Instrumental bar"], "multipleWithRefinement_v2")
     @params([Id3v2Version.V23, ["Classical foo", "Instrumental bar"], "Classical foo;Instrumental bar"], "multipleWithRefinement_v3")
-    /* eslint-enable */
     public render_v23_singleTerm_numericString_useNumericGenresDisabled(
         [version, input, output]: [Id3v2Version, string[], string]
     ) {
@@ -319,13 +313,11 @@ class Id3v2_GenreFrameTests extends FrameConstructorTests {
         this.testFrameRender_v4WithSettings(settings, input, output);
     }
 
-    /* eslint-disable max-len */
     @params([["Classical"],                         ["Classical"]],                        "single")
     @params([["Cover"],                             ["CR"]],                               "cover") // @TODO: Quadruple check this is correct if numeric genres are disabled
     @params([["Remix"],                             ["RX"]],                               "remix")
     @params([["Classical", "Instrumental", "foo"],  ["Classical", "Instrumental", "foo"]], "multiple")
     @params([["Classical foo", "Instrumental foo"], ["Classical foo", "Instrumental foo"], "multipleWithRefinement"])
-    /* eslint-enable */
     public render_v4_numericString_useNumericGenresDisabled([input, output]: [string[], string[]]) {
         const settings: PartialSettings = { useNumericGenres: false };
         this.testFrameRender_v4WithSettings(settings, input, output);

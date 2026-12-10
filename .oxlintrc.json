@@ -2,10 +2,9 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript"],
   "jsPlugins": [
-    { "name": "jsdoc-js", "specifier": "eslint-plugin-jsdoc" },
     { "name": "eslint-js", "specifier": "oxlint-plugin-eslint" },
-    "eslint-plugin-prefer-arrow",
-    "@stylistic/eslint-plugin"
+    { "name": "naming", "specifier": "@kevinmichaelchen/oxlint-plugin-naming-convention" },
+    { "name": "project", "specifier": "./test-tools/oxlint-rules.cjs" }
   ],
   "categories": {
     "correctness": "off"
@@ -58,15 +57,26 @@
     "radix": "error",
     "use-isnan": "error",
     "valid-typeof": "error",
-    "jsdoc-js/check-alignment": "error",
+    "project/check-jsdoc-alignment": "error",
     "eslint-js/no-invalid-this": "error",
     "eslint-js/no-undef-init": "error",
-    "prefer-arrow/prefer-arrow-functions": "error",
-    "@stylistic/max-len": ["warn", { "code": 120 }],
-    "@stylistic/new-parens": "error",
-    "@stylistic/no-multiple-empty-lines": "warn",
-    "@stylistic/no-trailing-spaces": "error",
-    "@stylistic/spaced-comment": ["error", "always"],
+    "naming/naming-convention": [
+      "warn",
+      { "selector": "default", "format": ["camelCase"] },
+      { "selector": "import", "format": ["camelCase", "PascalCase", "UPPER_CASE"] },
+      { "selector": "parameter", "modifiers": ["unused"], "format": ["camelCase"], "leadingUnderscore": "allow" },
+      { "selector": "typeLike", "format": ["PascalCase"] },
+      { "selector": "property", "modifiers": ["private"], "format": ["camelCase"], "leadingUnderscore": "require" },
+      { "selector": "property", "modifiers": ["static", "readonly"], "format": ["UPPER_CASE"] },
+      { "selector": "property", "modifiers": ["private", "static", "readonly"], "format": ["UPPER_CASE"], "leadingUnderscore": "forbid" },
+      { "selector": "enumMember", "format": ["PascalCase"] }
+    ],
+    "project/prefer-arrow-functions": "error",
+    "eslint-js/max-len": ["warn", { "code": 120 }],
+    "eslint-js/new-parens": "error",
+    "eslint-js/no-multiple-empty-lines": "warn",
+    "eslint-js/no-trailing-spaces": "error",
+    "eslint-js/spaced-comment": ["error", "always"],
     "no-unused-vars": ["error", { "args": "none", "caughtErrors": "none" }],
     "typescript/adjacent-overload-signatures": "error",
     "typescript/array-type": ["error", { "default": "array-simple" }],

@@ -101,24 +101,19 @@ npm run typecheck-tests
 npm test
 ```
 
-`npm run lint` runs Oxlint with type-aware rules followed by ESLint for rules not yet migrated.
-Oxlint also runs JSDoc alignment, prefer-arrow, formatting and some ESLint core rules through
-JavaScript plugins; Oxlint's JavaScript plugin support is currently alpha. ESLint still enforces
-naming conventions.
-For editor diagnostics, use the Oxc and ESLint extensions; both configurations are needed.
-`npm run lint:naming-oxlint` separately evaluates an experimental Oxlint naming rule; it does not
-replace ESLint in `npm run lint`. It uses an unofficial 0.x plugin and a prerelease Effect peer
-dependency. The experimental configuration skips `src/id3v2/frameIdentifiers.ts` because its
-ESLint inline exception is not understood by Oxlint; ESLint still checks the unsuppressed portion.
-The plugin has known differences from the TypeScript ESLint rule, including no type-aware `types`
-option and no checks for template-literal enum member names. These limitations must be assessed
-before switching the default lint command.
+`npm run lint` runs Oxlint with type-aware rules. JSDoc alignment, prefer-arrow, formatting and some
+core rules run through JavaScript plugins; Oxlint's JavaScript plugin support is currently alpha.
+For editor diagnostics, use the Oxc extension.
+The Oxlint naming rule uses an unofficial 0.x plugin and a prerelease Effect peer dependency. It
+has known differences from the TypeScript ESLint rule, including no type-aware `types` option and
+no checks for template-literal enum member names. This configuration does not use `types`, and
+TypeScript rejects computed enum member names.
 The TypeScript 7 compiler builds and type-checks the project. TypeScript 6 remains installed as a
-compatibility API for tools including ESLint, ts-node and TypeDoc.
+compatibility API for tools including ts-node and TypeDoc.
 
 `npm test` runs the lint and dependency-cycle tool tests, the staged strict-null check and its test,
 bounded deterministic input mutations, unit tests and integration tests. `npm run test-lint` checks
-the hybrid lint configuration, and `npm run test-fuzz` runs the
+the lint configuration, and `npm run test-fuzz` runs the
 mutation tests separately. Each fixture is read in a child process with a 15-second timeout, a
 128 MiB V8 heap limit and a 16 MiB limit on individual `Uint8Array` allocations. These test limits
 are not runtime limits and do not bound total process memory.

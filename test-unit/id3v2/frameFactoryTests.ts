@@ -1099,7 +1099,6 @@ import {NumberUtils} from "../../src/utils";
 
     private static validateOutput(
         output: {frame: Frame; totalSize: number},
-        // eslint-disable-next-line @typescript-eslint/ban-types
         classType: Function,
         id3v2Version: Id3v2Version
     ) {

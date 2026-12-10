@@ -109,7 +109,7 @@ export class FrameIdentifier {
     }
 }
 
-/* eslint-disable @typescript-eslint/naming-convention */
+/* oxlint-disable naming/naming-convention */
 
 /**
  * Collection of well-known frame identifiers.
