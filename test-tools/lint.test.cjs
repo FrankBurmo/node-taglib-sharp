@@ -9,7 +9,7 @@ const root = path.resolve(__dirname, "..");
 const oxlint = path.join(root, "node_modules", "oxlint", "bin", "oxlint");
 const eslint = path.join(root, "node_modules", "eslint", "bin", "eslint.js");
 
-function lint(source, referenceRules = {}, json = false) {
+function lint(source, referenceRules = {}, json = false, oxlintConfig = ".oxlintrc.json") {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), "taglib-lint-"));
     try {
         const file = path.join(directory, "probe.ts");
@@ -37,7 +37,7 @@ function lint(source, referenceRules = {}, json = false) {
             encoding: "utf8"
         });
         return {
-            oxlint: run(oxlint, path.join(root, ".oxlintrc.json")),
+            oxlint: run(oxlint, path.join(root, oxlintConfig)),
             eslint: run(eslint, eslintConfig)
         };
     } finally {
@@ -113,6 +113,60 @@ test("ESLint retains the unsupported naming rule as a warning", () => {
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout + result.stderr, /@typescript-eslint\/naming-convention/);
     assert.match(result.stdout + result.stderr, /warning/);
+});
+
+test("experimental Oxlint naming matches the ESLint reference for configured selectors", () => {
+    const source = [
+        'import Bad_default from "node:fs"; import * as Bad_namespace from "node:fs"; import {readFile as Bad_import} from "node:fs";',
+        "export type bad_type = string;",
+        "export const Bad_name = 1;",
+        "export const read = (_unusedArg: string, _usedArg: string): string => _usedArg;",
+        "export class Example {",
+        "    private badMember = 1;",
+        "    private _validMember = 2;",
+        "    private static readonly VALID_VALUE = 3; public static readonly badStatic = 3;",
+        "    private static readonly _BAD_VALUE = 4;",
+        "    public Bad_member = 5;",
+        "}",
+        "export enum ExampleEnum { GoodMember, BAD_MEMBER }",
+        'export const obj = { GOOD_BAD: 1, "quoted-property": 2 };',
+        "export const consume = (_typeOnly: string): void => { type Reference = typeof _typeOnly; };",
+        "export const destruct = ({_used}: {_used: string}): string => _used;",
+        ""
+    ].join("\n");
+    const results = lint(source, {}, true, ".oxlint-naming.json");
+    assert.equal(results.oxlint.status, 0, results.oxlint.stderr);
+    assert.equal(results.eslint.status, 0, results.eslint.stderr);
+    const oxlintDiagnostics = JSON.parse(results.oxlint.stdout).diagnostics
+        .filter(diagnostic => diagnostic.code === "naming(naming-convention)")
+        .map(diagnostic => ({
+            severity: diagnostic.severity,
+            line: diagnostic.labels[0].span.line,
+            message: diagnostic.message
+        }));
+    const eslintDiagnostics = JSON.parse(results.eslint.stdout)[0].messages
+        .filter(diagnostic => diagnostic.ruleId === "@typescript-eslint/naming-convention")
+        .map(diagnostic => ({
+            severity: diagnostic.severity === 1 ? "warning" : "error",
+            line: diagnostic.line,
+            message: diagnostic.message
+        }));
+    assert.deepEqual(oxlintDiagnostics, eslintDiagnostics);
+    assert.deepEqual(oxlintDiagnostics.map(diagnostic => diagnostic.line), [1, 1, 2, 3, 4, 6, 8, 9, 10, 12, 13, 13, 15, 15]);
+});
+
+test("experimental Oxlint naming honors inline exceptions", () => {
+    const source = [
+        "// oxlint-disable-next-line naming/naming-convention",
+        "export const Bad_name = 1;",
+        "export const Other_bad_name = 2;",
+        ""
+    ].join("\n");
+    const {oxlint: result} = lint(source, {}, true, ".oxlint-naming.json");
+    assert.equal(result.status, 0, result.stderr);
+    const diagnostics = JSON.parse(result.stdout).diagnostics
+        .filter(diagnostic => diagnostic.code === "naming(naming-convention)");
+    assert.deepEqual(diagnostics.map(diagnostic => diagnostic.labels[0].span.line), [3]);
 });
 
 test("Oxlint matches ESLint for this binding and undefined initialization", () => {

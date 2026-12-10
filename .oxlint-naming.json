@@ -1,0 +1,27 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript"],
+  "jsPlugins": [
+    { "name": "naming", "specifier": "@kevinmichaelchen/oxlint-plugin-naming-convention" }
+  ],
+  "categories": { "correctness": "off" },
+  "rules": {
+    "naming/naming-convention": [
+      "warn",
+      { "selector": "default", "format": ["camelCase"] },
+      { "selector": "import", "format": ["camelCase", "PascalCase", "UPPER_CASE"] },
+      { "selector": "parameter", "modifiers": ["unused"], "format": ["camelCase"], "leadingUnderscore": "allow" },
+      { "selector": "typeLike", "format": ["PascalCase"] },
+      { "selector": "property", "modifiers": ["private"], "format": ["camelCase"], "leadingUnderscore": "require" },
+      { "selector": "property", "modifiers": ["static", "readonly"], "format": ["UPPER_CASE"] },
+      { "selector": "property", "modifiers": ["private", "static", "readonly"], "format": ["UPPER_CASE"], "leadingUnderscore": "forbid" },
+      { "selector": "enumMember", "format": ["PascalCase"] }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["src/id3v2/frameIdentifiers.ts"],
+      "rules": { "naming/naming-convention": "off" }
+    }
+  ]
+}

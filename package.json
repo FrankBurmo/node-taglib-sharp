@@ -12,6 +12,7 @@
     "build": "tsc -p ./",
     "generate-docs": "typedoc --tsconfig tsconfig.json",
     "lint": "oxlint ./src && eslint ./src",
+    "lint:naming-oxlint": "oxlint -c .oxlint-naming.json ./src",
     "check-cycles": "depcruise --config .dependency-cruiser.cjs src",
     "check-strict-null": "node test-tools/check-strict-null.cjs",
     "publish-coverage": "nyc report --reporter=text-lcov | coveralls",
@@ -30,6 +31,7 @@
   },
   "devDependencies": {
     "@istanbuljs/nyc-config-typescript": "^1.0.2",
+    "@kevinmichaelchen/oxlint-plugin-naming-convention": "0.1.1",
     "@stylistic/eslint-plugin": "^6.1.0",
     "@swc/core": "^1.16.30",
     "@testdeck/mocha": "^0.3.3",
@@ -43,6 +45,7 @@
     "chai": "^4.5.0",
     "coveralls": "^3.1.1",
     "dependency-cruiser": "^18.9.1",
+    "effect": "4.0.0-rc.112",
     "eslint": "^10.16.0",
     "eslint-plugin-jsdoc": "^63.3.3",
     "eslint-plugin-prefer-arrow": "^1.2.3",

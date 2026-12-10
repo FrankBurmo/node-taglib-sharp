@@ -106,6 +106,13 @@ Oxlint also runs JSDoc alignment, prefer-arrow, formatting and some ESLint core 
 JavaScript plugins; Oxlint's JavaScript plugin support is currently alpha. ESLint still enforces
 naming conventions.
 For editor diagnostics, use the Oxc and ESLint extensions; both configurations are needed.
+`npm run lint:naming-oxlint` separately evaluates an experimental Oxlint naming rule; it does not
+replace ESLint in `npm run lint`. It uses an unofficial 0.x plugin and a prerelease Effect peer
+dependency. The experimental configuration skips `src/id3v2/frameIdentifiers.ts` because its
+ESLint inline exception is not understood by Oxlint; ESLint still checks the unsuppressed portion.
+The plugin has known differences from the TypeScript ESLint rule, including no type-aware `types`
+option and no checks for template-literal enum member names. These limitations must be assessed
+before switching the default lint command.
 The TypeScript 7 compiler builds and type-checks the project. TypeScript 6 remains installed as a
 compatibility API for tools including ESLint, ts-node and TypeDoc.
 
