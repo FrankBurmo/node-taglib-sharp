@@ -36,7 +36,8 @@ må vurderes før gjennomføring.
   garanti mot alle korrupte input.
 - [x] **Strengere TypeScript, første trinn:** `strictNullChecks` kontrolleres i CI
   for sentral fil-I/O og utvalgte EBML- og MPEG-4-parsere, med regresjonstest for
-  kontrollen. Øvrige filer og initialisering av klassefelt er ennå ikke dekket;
+  kontrollen. Kontrollen bruker TypeScript 7s native compiler-API. Øvrige filer og
+  initialisering av klassefelt er ennå ikke dekket;
   utvid kontrollen etter hvert som avhengighetene korrigeres. Offentlige typer som
   mangler `undefined`, skal vurderes som potensielt brytende og endres i en
   fremtidig major-versjon. Eksisterende kjøretidsatferd er bevart der det er mulig.

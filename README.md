@@ -112,8 +112,9 @@ the source tree; use explicit `import type` and `export type` for type-only depe
 
 Strict null checking is being introduced incrementally. `npm run check-strict-null` checks the
 central file/stream code and selected EBML and MPEG-4 parser files listed in
-`test-tools/check-strict-null.cjs`. It builds a strict-null program for the whole project but
-reports diagnostics only for those files and project-wide diagnostics; errors in other source
+`test-tools/check-strict-null.cjs`. The TypeScript 7 native compiler's unstable API loads the
+whole project using `tsconfig.strict-null.json`, but the check reports diagnostics only for
+those files and project-wide diagnostics; errors in other source
 files are not checked yet, and their declarations may still be inaccurate. It does not enable
 `strictPropertyInitialization`. Expand the checked list as dependencies are corrected. Public
 declarations that currently omit `undefined` must be reviewed as potential breaking changes and
