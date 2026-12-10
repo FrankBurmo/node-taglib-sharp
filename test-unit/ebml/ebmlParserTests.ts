@@ -74,6 +74,16 @@ class Ebml_ParserTests {
     }
 
     @test
+    public setOptions_rejectsMissingValuesWithoutChangingOptions() {
+        const parser = new EbmlParser(TestFile.mockFile(), 0, 123);
+        assert.throws(() => parser.setOptions(undefined, 8), /options\.maxIdLength/);
+        assert.throws(() => parser.setOptions(4, undefined), /options\.maxSizeLength/);
+        assert.throws(() => parser.setOptions(-1, undefined), /options\.maxIdLength/);
+        assert.strictEqual(parser["_options"].maxIdLength, 4);
+        assert.strictEqual(parser["_options"].maxSizeLength, 8);
+    }
+
+    @test
     public constructor_validNoOptions() {
         // Act
         const parser = new EbmlParser(TestFile.mockFile(), 0, 123);

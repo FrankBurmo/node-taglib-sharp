@@ -96,17 +96,28 @@ The CI workflow runs on Windows with Node.js 24.
 npm run build
 npm run lint
 npm run check-cycles
+npm run check-strict-null
 npm run typecheck-tests
 npm test
 ```
 
-`npm test` runs the dependency-cycle tool tests, bounded deterministic input mutations, unit tests
-and integration tests. `npm run test-fuzz` runs the mutation tests separately. Each fixture is read
-in a child process with a 15-second timeout, a 128 MiB V8 heap limit and a 16 MiB limit on individual
-`Uint8Array` allocations. These test limits are not runtime limits and do not bound total process memory.
+`npm test` runs the dependency-cycle tool tests, the staged strict-null check and its test, bounded
+deterministic input mutations, unit tests and integration tests. `npm run test-fuzz` runs the
+mutation tests separately. Each fixture is read in a child process with a 15-second timeout, a
+128 MiB V8 heap limit and a 16 MiB limit on individual `Uint8Array` allocations. These test limits
+are not runtime limits and do not bound total process memory.
 `npm run test-unit-with-coverage` reports unit coverage; `npm run generate-docs` generates the
 API documentation. The cycle check uses dependency-cruiser and the SWC TypeScript parser across
 the source tree; use explicit `import type` and `export type` for type-only dependencies.
+
+Strict null checking is being introduced incrementally. `npm run check-strict-null` checks the
+central file/stream code and selected EBML and MPEG-4 parser files listed in
+`test-tools/check-strict-null.cjs`. It builds a strict-null program for the whole project but
+reports diagnostics only for those files and project-wide diagnostics; errors in other source
+files are not checked yet, and their declarations may still be inaccurate. It does not enable
+`strictPropertyInitialization`. Expand the checked list as dependencies are corrected. Public
+declarations that currently omit `undefined` must be reviewed as potential breaking changes and
+scheduled for a major release rather than silently corrected in a patch release.
 
 See the [technical upgrade plan](plan.md) for completed and proposed work and the
 [release guide](RELEASE_GUIDE.md) for the current release checklist.

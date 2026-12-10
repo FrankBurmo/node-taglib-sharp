@@ -95,7 +95,7 @@ export abstract class File implements IDisposable {
     // @TODO: Remove protected member variables
     private readonly _fileAbstraction: IFileAbstraction;
 
-    private _fileStream: IStream;
+    private _fileStream: IStream | undefined;
     private _tagTypesOnDisk: TagTypes = TagTypes.None;
     private _corruptionReasons: string[] = [];
     private _mimeType: string;
@@ -209,7 +209,9 @@ export abstract class File implements IDisposable {
         }
     }
 
-    private static createInternal(abstraction: IFileAbstraction, mimeType: string, propertiesStyle: ReadStyle): File {
+    private static createInternal(
+        abstraction: IFileAbstraction, mimeType: string | undefined, propertiesStyle: ReadStyle
+    ): File {
         Guards.truthy(abstraction, "abstraction");
 
         // Step 1) Calculate the MimeType based on the extension of the file if it was not provided
@@ -272,7 +274,7 @@ export abstract class File implements IDisposable {
      * Gets the length of the file represented by the current instance. Value will be 0 if the file
      * is not open for reading;
      */
-    public get length(): number { return this.mode === FileAccessMode.Closed ? 0 : this._fileStream.length; }
+    public get length(): number { return this.mode === FileAccessMode.Closed ? 0 : this.openFileStream.length; }
 
     /**
      * Gets the MimeType of the file as determined during creation of the instance.
@@ -332,7 +334,7 @@ export abstract class File implements IDisposable {
      * Gets the seek position in the internal stream used by the current instance. Value will be 0
      * if the file is not open for reading
      */
-    public get position(): number { return this.mode === FileAccessMode.Closed ? 0 : this._fileStream.position; }
+    public get position(): number { return this.mode === FileAccessMode.Closed ? 0 : this.openFileStream.position; }
 
     /**
      * Gets the media properties of the file represented by the current instance.
@@ -442,12 +444,12 @@ export abstract class File implements IDisposable {
         }
 
         // The position in the file that the current buffer starts at
-        const originalPosition = this._fileStream.position;
+        const originalPosition = this.openFileStream.position;
         let bufferOffset = startPosition;
 
         try {
             // Start the search at the offset.
-            this._fileStream.position = startPosition;
+            this.openFileStream.position = startPosition;
             let buffer = this.readBlock(File.BUFFER_SIZE);
             for (buffer; buffer.length > 0; buffer = this.readBlock(File.BUFFER_SIZE)) {
                 const location = buffer.find(pattern);
@@ -468,12 +470,12 @@ export abstract class File implements IDisposable {
                 if (before && before.length > pattern.length) {
                     bufferOffset -= before.length - pattern.length;
                 }
-                this._fileStream.position = bufferOffset;
+                this.openFileStream.position = bufferOffset;
             }
 
             return -1;
         } finally {
-            this._fileStream.position = originalPosition;
+            this.openFileStream.position = originalPosition;
         }
     }
 
@@ -519,7 +521,7 @@ export abstract class File implements IDisposable {
         Guards.safeUint(replace, "replace");
 
         this.mode = FileAccessMode.Write;
-        this._fileStream.position = start;
+        this.openFileStream.position = start;
 
         if (data.length === replace) {
             // Case 1: We're writing the same number of bytes as we're replacing
@@ -545,21 +547,21 @@ export abstract class File implements IDisposable {
 
         // Step 2: Resize the file to fit all the new bytes
         const bytesToAdd = data.length - replace;
-        this._fileStream.setLength(this._fileStream.length + bytesToAdd);
+        this.openFileStream.setLength(this.openFileStream.length + bytesToAdd);
 
         // Step 3: Shuffle bytes to the end
         const bufferSize = Math.min(bytesToAdd, File.BUFFER_SIZE * 1024);
         const buffer = new Uint8Array(bufferSize);
         const stopShufflingIndex = start + replace + bytesToAdd;
-        let shuffleIndex = this._fileStream.length;
+        let shuffleIndex = this.openFileStream.length;
         while (shuffleIndex > stopShufflingIndex) {
             const bytesToReplace = Math.min(shuffleIndex - stopShufflingIndex, bufferSize);
 
             // Fill up the buffer
-            this._fileStream.seek(shuffleIndex - bytesToReplace - bytesToAdd, SeekOrigin.Begin);
+            this.openFileStream.seek(shuffleIndex - bytesToReplace - bytesToAdd, SeekOrigin.Begin);
             let bytesRead = 0;
             while (bytesRead < bytesToReplace) {
-                const count = this._fileStream.read(buffer, bytesRead, bytesToReplace - bytesRead);
+                const count = this.openFileStream.read(buffer, bytesRead, bytesToReplace - bytesRead);
                 if (!Number.isSafeInteger(count) || count <= 0 || count > bytesToReplace - bytesRead) {
                     throw new Error("Unable to read the complete file block while inserting data");
                 }
@@ -567,14 +569,14 @@ export abstract class File implements IDisposable {
             }
 
             // Write the buffer back
-            this._fileStream.seek(shuffleIndex - bytesToReplace, SeekOrigin.Begin);
+            this.openFileStream.seek(shuffleIndex - bytesToReplace, SeekOrigin.Begin);
             this.writeAll(buffer, 0, bytesToReplace);
 
             shuffleIndex -= bytesToReplace;
         }
 
         // Step 4: Write the remainder of the data
-        this._fileStream.seek(start + replace, SeekOrigin.Begin);
+        this.openFileStream.seek(start + replace, SeekOrigin.Begin);
         this.writeAll(data, replace, data.length - replace);
     }
 
@@ -602,7 +604,7 @@ export abstract class File implements IDisposable {
 
         this.mode = FileAccessMode.Read;
 
-        const available = Math.max(0, this._fileStream.length - this._fileStream.position);
+        const available = Math.max(0, this.openFileStream.length - this.openFileStream.position);
         const buffer = new Uint8Array(Math.min(length, available));
         let count = 0;
         let read = 0;
@@ -611,11 +613,11 @@ export abstract class File implements IDisposable {
             return ByteVector.empty();
         }
         do {
-            count = this._fileStream.read(buffer, read, needed);
+            count = this.openFileStream.read(buffer, read, needed);
             if (!Number.isSafeInteger(count) || count < 0 || count > needed) {
                 throw new Error("Invalid byte count returned while reading a file block");
             }
-            if (count === 0 && this._fileStream.position < this._fileStream.length) {
+            if (count === 0 && this.openFileStream.position < this.openFileStream.length) {
                 throw new Error("Unable to read the complete file block before the end of the stream");
             }
             read += count;
@@ -645,14 +647,13 @@ export abstract class File implements IDisposable {
         const bufferLength = File.BUFFER_SIZE;
         let readPosition = start + length;
         let writePosition = start;
-        let buffer: ByteVector;
-        // noinspection JSUnusedAssignment Short circuit evaluation prevents attempt to access uninitialized variable
+        let buffer: ByteVector | undefined;
         while (!buffer || buffer.length !== 0) {
-            this._fileStream.position = readPosition;
+            this.openFileStream.position = readPosition;
             buffer = this.readBlock(bufferLength);
             readPosition += buffer.length;
 
-            this._fileStream.position = writePosition;
+            this.openFileStream.position = writePosition;
             this.writeBlock(buffer);
             writePosition += buffer.length;
         }
@@ -688,14 +689,14 @@ export abstract class File implements IDisposable {
         }
 
         // The position in the file that the current buffer starts at
-        const originalPosition = this._fileStream.position;
+        const originalPosition = this.openFileStream.position;
 
         // Start the search at the offset
         let bufferOffset = this.length - startPosition;
 
         let readSize = Math.min(bufferOffset, File.BUFFER_SIZE);
         bufferOffset -= readSize;
-        this._fileStream.position = bufferOffset;
+        this.openFileStream.position = bufferOffset;
 
         try {
             // See the notes in find() for an explanation of this algorithm
@@ -712,12 +713,12 @@ export abstract class File implements IDisposable {
                     bufferOffset += pattern.length;
                 }
 
-                this._fileStream.position = bufferOffset;
+                this.openFileStream.position = bufferOffset;
             }
 
             return -1;
         } finally {
-            this._fileStream.position = originalPosition;
+            this.openFileStream.position = originalPosition;
         }
     }
 
@@ -736,7 +737,7 @@ export abstract class File implements IDisposable {
         if (this.mode === FileAccessMode.Closed) {
             return;
         }
-        this._fileStream.seek(offset, origin);
+        this.openFileStream.seek(offset, origin);
     }
 
     /**
@@ -758,10 +759,17 @@ export abstract class File implements IDisposable {
 
     // #region Protected / Private Helpers
 
+    private get openFileStream(): IStream {
+        if (!this._fileStream) {
+            throw new Error("Invalid operation: file stream is closed");
+        }
+        return this._fileStream;
+    }
+
     private writeAll(buffer: Uint8Array | ByteVector, offset: number, length: number): void {
         let written = 0;
         while (written < length) {
-            const count = this._fileStream.write(buffer, offset + written, length - written);
+            const count = this.openFileStream.write(buffer, offset + written, length - written);
             if (!Number.isSafeInteger(count) || count <= 0 || count > length - written) {
                 throw new Error("Unable to write the complete file block");
             }
@@ -791,7 +799,7 @@ export abstract class File implements IDisposable {
     protected truncate(length: number): void {
         const oldMode = this.mode;
         this.mode = FileAccessMode.Write;
-        this._fileStream.setLength(length);
+        this.openFileStream.setLength(length);
         this.mode = oldMode;
     }
 

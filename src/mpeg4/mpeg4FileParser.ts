@@ -30,7 +30,7 @@ export default class Mpeg4FileParser {
     /**
      * Contains the ISO movie header box.
      */
-    private _mvhdBox: IsoMovieHeaderBox;
+    private _mvhdBox: IsoMovieHeaderBox | undefined;
 
     /**
      * Contains the ISO user data boxes.
@@ -40,7 +40,7 @@ export default class Mpeg4FileParser {
     /**
      * Contains the box headers from the top of the file to the "moov" box.
      */
-    private _moovTree: Mpeg4BoxHeader[];
+    private _moovTree: Mpeg4BoxHeader[] | undefined;
 
     /**
      * Contains the "stco" boxes found in the file.
@@ -70,7 +70,7 @@ export default class Mpeg4FileParser {
     /**
      * Gets the movie header box read by the current instance.
      */
-    public get movieHeaderBox(): IsoMovieHeaderBox { return this._mvhdBox; }
+    public get movieHeaderBox(): IsoMovieHeaderBox | undefined { return this._mvhdBox; }
 
     /**
      * Gets all user data boxes read by the current instance.
@@ -80,7 +80,7 @@ export default class Mpeg4FileParser {
     /**
      * Gets the audio sample entry read by the current instance.
      */
-    public get audioSampleEntry(): IsoAudioSampleEntry {
+    public get audioSampleEntry(): IsoAudioSampleEntry | undefined {
         for (const box of this._stsdBoxes) {
             for (const sub of box.children) {
                 if (sub instanceof IsoAudioSampleEntry) {
@@ -95,7 +95,7 @@ export default class Mpeg4FileParser {
     /**
      * Gets the visual sample entry read by the current instance.
      */
-    public get visualSampleEntry(): IsoVisualSampleEntry {
+    public get visualSampleEntry(): IsoVisualSampleEntry | undefined {
         for (const box of this._stsdBoxes) {
             for (const sub of box.children) {
                 if (sub instanceof IsoVisualSampleEntry) {
@@ -112,7 +112,7 @@ export default class Mpeg4FileParser {
      * all parent boxes up to the top of the file as read by the
      * current instance.
      */
-    public get moovTree(): Mpeg4BoxHeader[] { return this._moovTree; }
+    public get moovTree(): Mpeg4BoxHeader[] | undefined { return this._moovTree; }
 
     /**
      * Gets all chunk offset boxes read by the current instance.
@@ -181,7 +181,9 @@ export default class Mpeg4FileParser {
      * @param parents An array of {{@link Mpeg4BoxHeader}} containing all the parent handlers that
      *     apply to the range.
      */
-    private parseBoxHeadersFromStartEndAndParents(start: number, end: number, parents: Mpeg4BoxHeader[]): void {
+    private parseBoxHeadersFromStartEndAndParents(
+        start: number, end: number, parents: Mpeg4BoxHeader[] | undefined
+    ): void {
         Mpeg4Utils.checkDepth(parents ? parents.length : 0);
         let header: Mpeg4BoxHeader;
 
@@ -220,7 +222,9 @@ export default class Mpeg4FileParser {
      * @param end A value specifying the seek position at which to stop reading.
      * @param parents An array of {{@link Mpeg4BoxHeader}} parents.
      */
-    private parseTagFromStartEndAndParents(start: number, end: number, parents: Mpeg4BoxHeader[]): void {
+    private parseTagFromStartEndAndParents(
+        start: number, end: number, parents: Mpeg4BoxHeader[] | undefined
+    ): void {
         Mpeg4Utils.checkDepth(parents ? parents.length : 0);
         let header: Mpeg4BoxHeader;
 
@@ -269,8 +273,8 @@ export default class Mpeg4FileParser {
     private parseTagAndPropertiesFromStartEndHandlerAndParents(
         start: number,
         end: number,
-        handler: IsoHandlerBox,
-        parents: Mpeg4BoxHeader[]
+        handler: IsoHandlerBox | undefined,
+        parents: Mpeg4BoxHeader[] | undefined
     ): void {
         Mpeg4Utils.checkDepth(parents ? parents.length : 0);
         let header: Mpeg4BoxHeader;

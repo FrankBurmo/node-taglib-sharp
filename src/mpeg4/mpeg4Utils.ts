@@ -20,7 +20,7 @@ export default class Mpeg4Utils {
      * @param current A {@link Mpeg4BoxHeader} object to add to the list.
      * @returns Mpeg4BoxHeader[] List of parents, including the added header.
      */
-    public static addParent(parents: Mpeg4BoxHeader[], current: Mpeg4BoxHeader): Mpeg4BoxHeader[] {
+    public static addParent(parents: Mpeg4BoxHeader[] | undefined, current: Mpeg4BoxHeader): Mpeg4BoxHeader[] {
         const boxes: Mpeg4BoxHeader[] = [];
 
         if (parents) {

@@ -34,9 +34,12 @@ må vurderes før gjennomføring.
   er lagt på biblioteket, siden den kunne avvise store, gyldige filer; README anbefaler
   prosessisolering for ikke-betrodde filer. Mutasjonstesten er begrenset, ikke en
   garanti mot alle korrupte input.
-- [ ] **Strengere TypeScript:** innfør strengere nullkontroll trinnvis, først for
-  sentral I/O og parsere. Planlegg endringer i offentlige typer etter semantisk
-  versjonering, og behold eksisterende atferd der dette er mulig.
+- [x] **Strengere TypeScript, første trinn:** `strictNullChecks` kontrolleres i CI
+  for sentral fil-I/O og utvalgte EBML- og MPEG-4-parsere, med regresjonstest for
+  kontrollen. Øvrige filer og initialisering av klassefelt er ennå ikke dekket;
+  utvid kontrollen etter hvert som avhengighetene korrigeres. Offentlige typer som
+  mangler `undefined`, skal vurderes som potensielt brytende og endres i en
+  fremtidig major-versjon. Eksisterende kjøretidsatferd er bevart der det er mulig.
 - [ ] **Bredere CI og pakketest:** test Linux og utvalgte støttede Node-versjoner i
   tillegg til Windows/Node 24. Installer `npm pack`-artefaktet i et rent prosjekt og
   kontroller import, typer og lesing av en mediefil.
@@ -59,6 +62,6 @@ må vurderes før gjennomføring.
 ## Anbefalt rekkefølge
 
 De kritiske tiltakene, tryggere lagring og de planlagte robusthetstiltakene er gjennomført.
-Prioriter CI/pakketest; ta strengere typer og releaseprosessen trinnvis. Utvid
+Prioriter CI/pakketest; utvid nullkontrollen og ta releaseprosessen trinnvis. Utvid
 mutasjonstesting og parsergjennomgang løpende. Gjør ytelses- og API-endringer etter
 målinger og kompatibilitetsvurdering.

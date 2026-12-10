@@ -17,7 +17,7 @@ export default class EbmlParser implements IDisposable {
     private _dataSize: number;
     private _headerSize: number;
     private _id: number;
-    private _options: EbmlParserOptions;
+    private _options: Required<EbmlParserOptions>;
 
     /**
      * Absolute position within the file where the reader is currently pointing. This will always
@@ -139,7 +139,13 @@ export default class EbmlParser implements IDisposable {
     }
 
     public setOptions(maxIdLength: number|undefined, maxSizeLength: number|undefined): void {
+        if (maxIdLength === undefined) {
+            throw new Error("Argument out of range options.maxIdLength must be a safe, positive JS integer");
+        }
         Guards.safeUint(maxIdLength, "options.maxIdLength");
+        if (maxSizeLength === undefined) {
+            throw new Error("Argument out of range options.maxSizeLength must be a safe, positive JS integer");
+        }
         Guards.safeUint(maxSizeLength, "options.maxSizeLength");
         if (maxIdLength > 8 || maxSizeLength > 8) {
             throw new UnsupportedFormatError(
@@ -147,7 +153,7 @@ export default class EbmlParser implements IDisposable {
             )
         }
 
-        this._options = <EbmlParserOptions>{
+        this._options = {
             maxIdLength: maxIdLength,
             maxSizeLength: maxSizeLength
         };
